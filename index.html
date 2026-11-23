@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Prototipo funcional para el registro y la consulta de estudiantes, empresas y prácticas académicas.">
+  <title>Gestión de Prácticas Académicas · Facultad de Estudios Técnicos y Tecnológicos</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/script.js" defer></script>
+</head>
+<body>
+
+  <header class="cabecera-app">
+    <div class="contenedor">
+      <h1>Gestión de Prácticas Académicas</h1>
+      <p>Facultad de Estudios Técnicos y Tecnológicos · Registro y consulta de estudiantes, empresas y prácticas académicas</p>
+    </div>
+  </header>
+
+  <main class="contenedor">
+
+    <nav class="tabs" role="tablist" aria-label="Secciones de la aplicación">
+      <button type="button" class="tab activo" id="tab-estudiante" role="tab" aria-selected="true" aria-controls="seccion-estudiante" data-seccion="seccion-estudiante">Estudiante</button>
+      <button type="button" class="tab" id="tab-empresa" role="tab" aria-selected="false" aria-controls="seccion-empresa" data-seccion="seccion-empresa">Empresa</button>
+      <button type="button" class="tab" id="tab-practica" role="tab" aria-selected="false" aria-controls="seccion-practica" data-seccion="seccion-practica">Práctica</button>
+    </nav>
+
+    <!-- ==================== MÓDULO ESTUDIANTE ==================== -->
+    <section class="modulo" id="seccion-estudiante" role="tabpanel" aria-labelledby="tab-estudiante">
+
+      <form class="tarjeta formulario" id="form-estudiante" novalidate autocomplete="off">
+        <div class="form-cabecera">
+          <div>
+            <h2 class="form-titulo" id="titulo-form-estudiante">Registrar estudiante</h2>
+            <p class="banner-edicion oculto" id="banner-estudiante"></p>
+          </div>
+          <button type="button" class="btn-secundario oculto" id="cancelar-estudiante">Cancelar edición</button>
+        </div>
+
+        <fieldset>
+          <legend>Datos personales</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="est-nombre">Nombre completo <span class="obligatorio">*</span></label>
+              <input type="text" id="est-nombre" name="nombre" maxlength="100" placeholder="Ej.: Laura Fernanda Gómez Ruiz">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-tipoDocumento">Tipo de documento <span class="obligatorio">*</span></label>
+              <select id="est-tipoDocumento" name="tipoDocumento">
+                <option value="">Seleccione…</option>
+                <option value="CC">Cédula de ciudadanía</option>
+                <option value="CE">Cédula de extranjería</option>
+                <option value="TI">Tarjeta de identidad</option>
+                <option value="RC">Registro civil</option>
+                <option value="PA">Pasaporte</option>
+                <option value="PE">Permiso especial de permanencia</option>
+                <option value="OT">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-numeroDocumento">Número de documento <span class="obligatorio">*</span></label>
+              <input type="text" id="est-numeroDocumento" name="numeroDocumento" maxlength="20" placeholder="Ej.: 1098765432">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-lugarExpedicion">Lugar de expedición del documento</label>
+              <input type="text" id="est-lugarExpedicion" name="lugarExpedicion" maxlength="80" placeholder="Ej.: Bucaramanga">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-fechaNacimiento">Fecha de nacimiento <span class="obligatorio">*</span></label>
+              <input type="date" id="est-fechaNacimiento" name="fechaNacimiento">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-edad">Edad</label>
+              <input type="number" id="est-edad" name="edad" min="15" max="100" placeholder="Ej.: 19">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Datos académicos</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="est-idEstudiantil">ID estudiantil <span class="obligatorio">*</span></label>
+              <input type="text" id="est-idEstudiantil" name="idEstudiantil" maxlength="20" placeholder="Ej.: 2190001">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-semestre">Semestre <span class="obligatorio">*</span></label>
+              <input type="number" id="est-semestre" name="semestre" min="1" max="12" placeholder="Ej.: 5">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-cohorte">Cohorte</label>
+              <input type="text" id="est-cohorte" name="cohorte" maxlength="30" placeholder="Ej.: 2026-1">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contacto</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="est-telefono">Número de teléfono <span class="obligatorio">*</span></label>
+              <input type="tel" id="est-telefono" name="telefono" maxlength="20" placeholder="Ej.: 3104567890">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-correo">Correo electrónico <span class="obligatorio">*</span></label>
+              <input type="email" id="est-correo" name="correo" maxlength="80" placeholder="estudiante@correo.com">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-eps">EPS</label>
+              <input type="text" id="est-eps" name="eps" maxlength="60" placeholder="Ej.: Sura">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contacto de emergencia</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="est-contactoEmergenciaNombre">Nombre del contacto de emergencia</label>
+              <input type="text" id="est-contactoEmergenciaNombre" name="contactoEmergenciaNombre" maxlength="100" placeholder="Ej.: Carlos Gómez">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-contactoEmergenciaTelefono">Teléfono del contacto de emergencia</label>
+              <input type="tel" id="est-contactoEmergenciaTelefono" name="contactoEmergenciaTelefono" maxlength="20" placeholder="Ej.: 3187654321">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-acciones">
+          <button type="submit" class="btn-primario" id="submit-estudiante">Registrar estudiante</button>
+          <button type="button" class="btn-secundario" id="limpiar-estudiante">Limpiar formulario</button>
+        </div>
+      </form>
+
+      <div class="tarjeta seccion-tabla">
+        <div class="tabla-cabecera">
+          <h3>Estudiantes registrados</h3>
+          <span class="badge" id="badge-estudiantes">0</span>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Nombre completo</th>
+                <th scope="col">Documento</th>
+                <th scope="col">ID estudiantil</th>
+                <th scope="col">Semestre</th>
+                <th scope="col">Teléfono</th>
+                <th scope="col">Correo electrónico</th>
+                <th scope="col" class="col-acciones">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-estudiantes"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== MÓDULO EMPRESA ==================== -->
+    <section class="modulo" id="seccion-empresa" role="tabpanel" aria-labelledby="tab-empresa" hidden>
+
+      <form class="tarjeta formulario" id="form-empresa" novalidate autocomplete="off">
+        <div class="form-cabecera">
+          <div>
+            <h2 class="form-titulo" id="titulo-form-empresa">Registrar empresa</h2>
+            <p class="banner-edicion oculto" id="banner-empresa"></p>
+          </div>
+          <button type="button" class="btn-secundario oculto" id="cancelar-empresa">Cancelar edición</button>
+        </div>
+
+        <fieldset>
+          <legend>Datos generales</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="emp-nombre">Nombre (escenario de práctica) <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-nombre" name="nombre" maxlength="120" placeholder="Ej.: TecnoSoluciones S.A.S.">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-nit">NIT <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-nit" name="nit" maxlength="14" placeholder="Ej.: 900123456-7">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-sectorSocioeconomico">Sector socioeconómico <span class="obligatorio">*</span></label>
+              <select id="emp-sectorSocioeconomico" name="sectorSocioeconomico">
+                <option value="">Seleccione…</option>
+                <option value="Primario">Primario (agropecuario y extractivo)</option>
+                <option value="Secundario">Secundario (industrial y manufacturero)</option>
+                <option value="Terciario">Terciario (servicios)</option>
+                <option value="Cuaternario">Cuaternario (conocimiento y tecnología)</option>
+                <option value="Otro">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-direccion">Dirección <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-direccion" name="direccion" maxlength="150" placeholder="Ej.: Cra. 27 #18-42, Bucaramanga">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-jornada">Jornada</label>
+              <select id="emp-jornada" name="jornada">
+                <option value="">Seleccione…</option>
+                <option value="Diurna">Diurna</option>
+                <option value="Nocturna">Nocturna</option>
+                <option value="Mixta">Mixta</option>
+                <option value="Por turnos">Por turnos</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Representante legal</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="emp-representanteLegalNombre">Nombre del representante legal</label>
+              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" maxlength="120" placeholder="Ej.: Ana María Rodríguez">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-representanteLegalTipoDocumento">Tipo de documento del representante</label>
+              <select id="emp-representanteLegalTipoDocumento" name="representanteLegalTipoDocumento">
+                <option value="">Seleccione…</option>
+                <option value="CC">Cédula de ciudadanía</option>
+                <option value="CE">Cédula de extranjería</option>
+                <option value="PA">Pasaporte</option>
+                <option value="OT">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="emp-representanteLegalNumeroDocumento">Número de documento del representante</label>
+              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento" maxlength="20" placeholder="Ej.: 98765432">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-acciones">
+          <button type="submit" class="btn-primario" id="submit-empresa">Registrar empresa</button>
+          <button type="button" class="btn-secundario" id="limpiar-empresa">Limpiar formulario</button>
+        </div>
+      </form>
+
+      <div class="tarjeta seccion-tabla">
+        <div class="tabla-cabecera">
+          <h3>Empresas registradas</h3>
+          <span class="badge" id="badge-empresas">0</span>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Nombre / escenario</th>
+                <th scope="col">NIT</th>
+                <th scope="col">Sector socioeconómico</th>
+                <th scope="col">Dirección</th>
+                <th scope="col">Representante legal</th>
+                <th scope="col" class="col-acciones">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-empresas"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== MÓDULO PRÁCTICA ==================== -->
+    <section class="modulo" id="seccion-practica" role="tabpanel" aria-labelledby="tab-practica" hidden>
+
+      <form class="tarjeta formulario" id="form-practica" novalidate autocomplete="off">
+        <div class="form-cabecera">
+          <div>
+            <h2 class="form-titulo" id="titulo-form-practica">Registrar práctica académica</h2>
+            <p class="banner-edicion oculto" id="banner-practica"></p>
+          </div>
+          <button type="button" class="btn-secundario oculto" id="cancelar-practica">Cancelar edición</button>
+        </div>
+
+        <p class="aviso oculto" id="aviso-practicas"></p>
+
+        <fieldset>
+          <legend>Vinculación y contexto</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-estudianteId">Estudiante <span class="obligatorio">*</span></label>
+              <select id="pra-estudianteId" name="estudianteId">
+                <option value="">Cargando estudiantes…</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-empresaId">Empresa <span class="obligatorio">*</span></label>
+              <select id="pra-empresaId" name="empresaId">
+                <option value="">Cargando empresas…</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-periodoAcademico">Periodo académico <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" maxlength="40" placeholder="Ej.: 2026-1">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-periodoPractica">Periodo de práctica</label>
+              <input type="text" id="pra-periodoPractica" name="periodoPractica" maxlength="40" placeholder="Ej.: Práctica I">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-cursoPractica">Curso de práctica</label>
+              <input type="text" id="pra-cursoPractica" name="cursoPractica" maxlength="80" placeholder="Ej.: Práctica Empresarial 1">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tipoPractica">Tipo de práctica <span class="obligatorio">*</span></label>
+              <select id="pra-tipoPractica" name="tipoPractica">
+                <option value="">Seleccione…</option>
+                <option value="Práctica formativa">Práctica formativa</option>
+                <option value="Práctica productiva">Práctica productiva</option>
+                <option value="Pasantía">Pasantía</option>
+                <option value="Otro">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tipoVinculacion">Tipo de vinculación <span class="obligatorio">*</span></label>
+              <select id="pra-tipoVinculacion" name="tipoVinculacion">
+                <option value="">Seleccione…</option>
+                <option value="Contrato de aprendizaje">Contrato de aprendizaje</option>
+                <option value="Vinculación laboral">Vinculación laboral</option>
+                <option value="Convenio interinstitucional">Convenio interinstitucional</option>
+                <option value="Práctica no remunerada">Práctica no remunerada</option>
+                <option value="Otro">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-areaDesarrollo">Área de desarrollo <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" maxlength="120" placeholder="Ej.: Desarrollo de software">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Fechas, jornada y dedicación</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-fechaInicio">Fecha de inicio <span class="obligatorio">*</span></label>
+              <input type="date" id="pra-fechaInicio" name="fechaInicio">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-fechaFin">Fecha de finalización <span class="obligatorio">*</span></label>
+              <input type="date" id="pra-fechaFin" name="fechaFin">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-duracionSemanas">Duración (semanas)</label>
+              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" min="1" max="60" placeholder="Ej.: 16">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-duracionMeses">Duración (meses)</label>
+              <input type="number" id="pra-duracionMeses" name="duracionMeses" min="1" max="24" placeholder="Ej.: 4">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-jornada">Jornada</label>
+              <select id="pra-jornada" name="jornada">
+                <option value="">Seleccione…</option>
+                <option value="Diurna">Diurna</option>
+                <option value="Nocturna">Nocturna</option>
+                <option value="Mixta">Mixta</option>
+                <option value="Por turnos">Por turnos</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-horario">Horario</label>
+              <input type="text" id="pra-horario" name="horario" maxlength="80" placeholder="Ej.: Lunes a viernes · 8:00 a. m. a 12:00 m.">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-dedicacionHoras">Dedicación (horas semanales)</label>
+              <input type="number" id="pra-dedicacionHoras" name="dedicacionHoras" min="1" max="60" placeholder="Ej.: 20">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo campo-check">
+              <input type="checkbox" id="pra-remuneracion" name="remuneracion">
+              <label for="pra-remuneracion">Práctica remunerada</label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Seguridad social (ARL)</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-arl">ARL (aseguradora) <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-arl" name="arl" maxlength="60" placeholder="Ej.: Positiva Compañía de Seguros">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-pagadorArl">Pagador de la ARL <span class="obligatorio">*</span></label>
+              <select id="pra-pagadorArl" name="pagadorArl">
+                <option value="">Seleccione…</option>
+                <option value="Empresa">Empresa</option>
+                <option value="Universidad">Universidad</option>
+                <option value="Estudiante">Estudiante</option>
+                <option value="Otro">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-nivelRiesgo">Nivel de riesgo <span class="obligatorio">*</span></label>
+              <select id="pra-nivelRiesgo" name="nivelRiesgo">
+                <option value="">Seleccione…</option>
+                <option value="I">I · Riesgo mínimo</option>
+                <option value="II">II · Riesgo bajo</option>
+                <option value="III">III · Riesgo medio</option>
+                <option value="IV">IV · Riesgo alto</option>
+                <option value="V">V · Riesgo máximo</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Tutor empresarial</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-tutorEmpresarialNombre">Nombre del tutor empresarial <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-tutorEmpresarialNombre" name="tutorEmpresarialNombre" maxlength="120" placeholder="Ej.: Jorge Villamizar">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tutorEmpresarialCargo">Cargo del tutor empresarial</label>
+              <input type="text" id="pra-tutorEmpresarialCargo" name="tutorEmpresarialCargo" maxlength="100" placeholder="Ej.: Líder de desarrollo">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento del tutor</label>
+              <select id="pra-tutorEmpresarialTipoDocumento" name="tutorEmpresarialTipoDocumento">
+                <option value="">Seleccione…</option>
+                <option value="CC">Cédula de ciudadanía</option>
+                <option value="CE">Cédula de extranjería</option>
+                <option value="PA">Pasaporte</option>
+                <option value="OT">Otro</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento del tutor</label>
+              <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento" maxlength="20" placeholder="Ej.: 87654321">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tutorEmpresarialTelefono">Teléfono del tutor empresarial</label>
+              <input type="tel" id="pra-tutorEmpresarialTelefono" name="tutorEmpresarialTelefono" maxlength="20" placeholder="Ej.: 3109876543">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tutorEmpresarialCorreo">Correo electrónico del tutor empresarial</label>
+              <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" maxlength="80" placeholder="tutor@empresa.com">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Profesor monitor</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-profesorMonitorNombre">Nombre del profesor monitor <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" maxlength="120" placeholder="Ej.: Claudia Marcela Rueda">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-profesorMonitorTelefono">Teléfono del profesor monitor</label>
+              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" maxlength="20" placeholder="Ej.: 3201234567">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-profesorMonitorTelefonoInstitucional">Teléfono institucional del profesor</label>
+              <input type="tel" id="pra-profesorMonitorTelefonoInstitucional" name="profesorMonitorTelefonoInstitucional" maxlength="20" placeholder="Ej.: 6076450000 ext. 123">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-profesorMonitorCorreo">Correo electrónico del profesor monitor</label>
+              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" maxlength="80" placeholder="profesor@institucion.edu.co">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-acciones">
+          <button type="submit" class="btn-primario" id="submit-practica">Registrar práctica</button>
+          <button type="button" class="btn-secundario" id="limpiar-practica">Limpiar formulario</button>
+        </div>
+      </form>
+
+      <div class="tarjeta seccion-tabla">
+        <div class="tabla-cabecera">
+          <h3>Prácticas registradas</h3>
+          <span class="badge" id="badge-practicas">0</span>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Estudiante</th>
+                <th scope="col">Empresa</th>
+                <th scope="col">Periodo académico</th>
+                <th scope="col">Tipo de práctica</th>
+                <th scope="col">Área de desarrollo</th>
+                <th scope="col">Fechas</th>
+                <th scope="col">Tutor empresarial</th>
+                <th scope="col" class="col-acciones">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-practicas"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p>Prototipo funcional · La información se almacena únicamente en el almacenamiento local de su navegador (localStorage) y no se envía a ningún servicio externo.</p>
+    </div>
+  </footer>
+
+  <div class="toast-contenedor" id="toast-contenedor" aria-live="polite"></div>
+
+  <div class="modal-fondo oculto" id="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div class="modal" id="modal">
+      <h3 id="modal-titulo"></h3>
+      <p id="modal-mensaje"></p>
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" id="modal-cancelar">Cancelar</button>
+        <button type="button" class="btn-peligro" id="modal-confirmar">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <p class="aviso">Esta aplicación requiere JavaScript para funcionar.</p>
+  </noscript>
+
+</body>
+</html>
