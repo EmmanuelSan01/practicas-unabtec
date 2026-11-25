@@ -47,7 +47,7 @@
 ### Datos de la empresa
 - Escenario de práctica
 - Número de Identificación Tributaria (NIT)
-- Sector socioeconómico
+- Sector Económico
 - Dirección
 - Nombre del representante legal
 - Tipo de documento representante legal
@@ -85,7 +85,7 @@
 - Escenario de práctica
 - Número de Identificación Tributaria (NIT)
 - Dirección
-- Sector socioeconómico
+- Sector Económico
 - Nombre del representante legal
 - Tipo de documento representante legal
 - Número de documento representante legal

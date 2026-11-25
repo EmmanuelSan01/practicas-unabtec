@@ -42,41 +42,33 @@
           <div class="campos">
             <div class="campo">
               <label for="est-nombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="est-nombre" name="nombre" maxlength="100" placeholder="Ej.: Laura Fernanda Gómez Ruiz">
+              <input type="text" id="est-nombre" name="nombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-tipoDocumento">Tipo de documento <span class="obligatorio">*</span></label>
               <select id="est-tipoDocumento" name="tipoDocumento">
                 <option value="">Seleccione…</option>
-                <option value="CC">Cédula de ciudadanía</option>
-                <option value="CE">Cédula de extranjería</option>
-                <option value="TI">Tarjeta de identidad</option>
-                <option value="RC">Registro civil</option>
-                <option value="PA">Pasaporte</option>
-                <option value="PE">Permiso especial de permanencia</option>
-                <option value="OT">Otro</option>
+                <option value="CC">Cédula de Ciudadanía</option>
+                <option value="CE">Cédula de Extranjería</option>
+                <option value="TI">Tarjeta de Identidad</option>
+                <option value="PPT">Permiso por Protección Temporal</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-numeroDocumento">Número de documento <span class="obligatorio">*</span></label>
-              <input type="text" id="est-numeroDocumento" name="numeroDocumento" maxlength="20" placeholder="Ej.: 1098765432">
+              <input type="text" id="est-numeroDocumento" name="numeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-lugarExpedicion">Lugar de expedición del documento</label>
-              <input type="text" id="est-lugarExpedicion" name="lugarExpedicion" maxlength="80" placeholder="Ej.: Bucaramanga">
+              <label for="est-lugarExpedicion">Lugar de expedición del documento <span class="obligatorio">*</span></label>
+              <input type="text" id="est-lugarExpedicion" name="lugarExpedicion" maxlength="32" placeholder="Municipio">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-fechaNacimiento">Fecha de nacimiento <span class="obligatorio">*</span></label>
               <input type="date" id="est-fechaNacimiento" name="fechaNacimiento">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="est-edad">Edad</label>
-              <input type="number" id="est-edad" name="edad" min="15" max="100" placeholder="Ej.: 19">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -87,17 +79,17 @@
           <div class="campos">
             <div class="campo">
               <label for="est-idEstudiantil">ID estudiantil <span class="obligatorio">*</span></label>
-              <input type="text" id="est-idEstudiantil" name="idEstudiantil" maxlength="20" placeholder="Ej.: 2190001">
+              <input type="text" id="est-idEstudiantil" name="idEstudiantil" minlength="9" maxlength="11" placeholder="U01234567">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="est-cohorte">Cohorte <span class="obligatorio">*</span></label>
+              <input type="text" id="est-cohorte" name="cohorte" minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-semestre">Semestre <span class="obligatorio">*</span></label>
-              <input type="number" id="est-semestre" name="semestre" min="1" max="12" placeholder="Ej.: 5">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="est-cohorte">Cohorte</label>
-              <input type="text" id="est-cohorte" name="cohorte" maxlength="30" placeholder="Ej.: 2026-1">
+              <input type="number" id="est-semestre" name="semestre" min="1" max="10" placeholder="1-10">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -108,17 +100,45 @@
           <div class="campos">
             <div class="campo">
               <label for="est-telefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="est-telefono" name="telefono" maxlength="20" placeholder="Ej.: 3104567890">
+              <input type="tel" id="est-telefono" name="telefono" minlength="10" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-correo">Correo electrónico <span class="obligatorio">*</span></label>
-              <input type="email" id="est-correo" name="correo" maxlength="80" placeholder="estudiante@correo.com">
+              <input type="email" id="est-correo" name="correo" minlength="16" maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="estudiante@unab.edu.co">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-eps">EPS</label>
-              <input type="text" id="est-eps" name="eps" maxlength="60" placeholder="Ej.: Sura">
+              <label>EPS <span class="obligatorio">*</span><input list="eps" name="eps"></label>
+              <datalist id="eps" name="eps">
+                <option value="AIC EPS-I">Asociación Indígena del Cauca</option>
+                <option value="Aliansalud"></option>
+                <option value="Anas Wayuu">Anas Wayuu EPS-I</option>
+                <option value="Asmet Salud"></option>
+                <option value="Proteger">Cajacopi</option>
+                <option value="Capital Salud">Capital Salud EPS-S</option>
+                <option value="Capresoca"></option>
+                <option value="Comfachocó">Caja de Compensación Familiar del Chocó</option>
+                <option value="ComfaOriente">Caja de Compensación Familiar del Oriente Colombiano</option>
+                <option value="Delagente">Comfenalco Valle</option>
+                <option value="Compensar"></option>
+                <option value="Coosalud"></option>
+                <option value="Dusakawi">Dusakawi EPS-I</option>
+                <option value="Emssanar"></option>
+                <option value="EPS Familiar de Colombia"></option>
+                <option value="Famisanar"></option>
+                <option value="Salud Mía">Fundación SaludMía</option>
+                <option value="Mallamas">Mallamas EPS-I</option>
+                <option value="Mutualser"></option>
+                <option value="Nueva EPS"></option>
+                <option value="Pijaos Salud">Pijaos Salud EPS-I</option>
+                <option value="Salud Bolívar">Grupo Bolívar</option>
+                <option value="Salud Total">Salud Total EPS-S</option>
+                <option value="Sanitas">Keralty</option>
+                <option value="Savia Salud"></option>
+                <option value="EPS SOS">Servicio Occidental de Salud</option>
+                <option value="SURA">Suramericana</option>
+              </datalist>
               <small class="error-msg"></small>
             </div>
           </div>
@@ -128,13 +148,13 @@
           <legend>Contacto de emergencia</legend>
           <div class="campos">
             <div class="campo">
-              <label for="est-contactoEmergenciaNombre">Nombre del contacto de emergencia</label>
-              <input type="text" id="est-contactoEmergenciaNombre" name="contactoEmergenciaNombre" maxlength="100" placeholder="Ej.: Carlos Gómez">
+              <label for="est-contactoEmergenciaNombre">Nombre completo <span class="obligatorio">*</span></label>
+              <input type="text" id="est-contactoEmergenciaNombre" name="contactoEmergenciaNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-contactoEmergenciaTelefono">Teléfono del contacto de emergencia</label>
-              <input type="tel" id="est-contactoEmergenciaTelefono" name="contactoEmergenciaTelefono" maxlength="20" placeholder="Ej.: 3187654321">
+              <label for="est-contactoEmergenciaTelefono">Número de teléfono <span class="obligatorio">*</span></label>
+              <input type="tel" id="est-contactoEmergenciaTelefono" name="contactoEmergenciaTelefono" minlength="10" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -188,40 +208,52 @@
           <legend>Datos generales</legend>
           <div class="campos">
             <div class="campo">
-              <label for="emp-nombre">Nombre (escenario de práctica) <span class="obligatorio">*</span></label>
-              <input type="text" id="emp-nombre" name="nombre" maxlength="120" placeholder="Ej.: TecnoSoluciones S.A.S.">
+              <label for="emp-nombre">Nombre<span class="obligatorio">*</span></label>
+              <input type="text" id="emp-nombre" name="nombre" minlength="2" maxlength="48" placeholder="Registrado en Cámara de Comercio">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="emp-nit">NIT <span class="obligatorio">*</span></label>
-              <input type="text" id="emp-nit" name="nit" maxlength="14" placeholder="Ej.: 900123456-7">
+              <input type="text" id="emp-nit" name="nit" minlength="9" maxlength="10" placeholder="890.200.499-9">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-sectorSocioeconomico">Sector socioeconómico <span class="obligatorio">*</span></label>
-              <select id="emp-sectorSocioeconomico" name="sectorSocioeconomico">
+              <label for="emp-sectorEconomico">Sector económico <span class="obligatorio">*</span></label>
+              <select id="emp-sectorEconomico" name="sectorEconomico">
                 <option value="">Seleccione…</option>
-                <option value="Primario">Primario (agropecuario y extractivo)</option>
-                <option value="Secundario">Secundario (industrial y manufacturero)</option>
-                <option value="Terciario">Terciario (servicios)</option>
-                <option value="Cuaternario">Cuaternario (conocimiento y tecnología)</option>
+                <option value="Agropecuario">Agropecuario</option>
+                <option value="Comercial">Comercial</option>
+                <option value="Comunicaciones">Comunicaciones</option>
+                <option value="Educativo">Educativo</option>
+                <option value="Industrial">Industrial</option>
+                <option value="Financiero">Financiero</option>
+                <option value="Cultural">Cultural</option>
+                <option value="Construccion">Construcción</option>
+                <option value="Judicatura">Judicatura</option>
+                <option value="Minero-Energetico">Minero-Energético</option>
+                <option value="Publico">Público</option>
+                <option value="Salud">Salud</option>
+                <option value="Servicios">Servicios</option>
+                <option value="Solidario">Solidario</option>
+                <option value="Transporte">Transporte</option>
+                <option value="Turistico">Turístico</option>
                 <option value="Otro">Otro</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="emp-direccion">Dirección <span class="obligatorio">*</span></label>
-              <input type="text" id="emp-direccion" name="direccion" maxlength="150" placeholder="Ej.: Cra. 27 #18-42, Bucaramanga">
+              <input type="text" id="emp-direccion" name="direccion" minlength="8" maxlength="128" placeholder="Av 42 #48 - 11, Bucaramanga">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-jornada">Jornada</label>
+              <label for="emp-jornada">Jornada <span class="obligatorio">*</label>
               <select id="emp-jornada" name="jornada">
                 <option value="">Seleccione…</option>
                 <option value="Diurna">Diurna</option>
                 <option value="Nocturna">Nocturna</option>
                 <option value="Mixta">Mixta</option>
-                <option value="Por turnos">Por turnos</option>
+                <option value="Turnos">Turnos</option>
                 <option value="Flexible">Flexible</option>
               </select>
               <small class="error-msg"></small>
@@ -233,24 +265,23 @@
           <legend>Representante legal</legend>
           <div class="campos">
             <div class="campo">
-              <label for="emp-representanteLegalNombre">Nombre del representante legal</label>
-              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" maxlength="120" placeholder="Ej.: Ana María Rodríguez">
+              <label for="emp-representanteLegalNombre">Nombre completo</label>
+              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-representanteLegalTipoDocumento">Tipo de documento del representante</label>
+              <label for="emp-representanteLegalTipoDocumento">Tipo de documento</label>
               <select id="emp-representanteLegalTipoDocumento" name="representanteLegalTipoDocumento">
                 <option value="">Seleccione…</option>
-                <option value="CC">Cédula de ciudadanía</option>
-                <option value="CE">Cédula de extranjería</option>
-                <option value="PA">Pasaporte</option>
-                <option value="OT">Otro</option>
+                <option value="CC">Cédula de Ciudadanía</option>
+                <option value="CE">Cédula de Extranjería</option>
+                <option value="PPT">Permiso por Protección Temporal</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-representanteLegalNumeroDocumento">Número de documento del representante</label>
-              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento" maxlength="20" placeholder="Ej.: 98765432">
+              <label for="emp-representanteLegalNumeroDocumento">Número de documento</label>
+              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -272,9 +303,9 @@
             <thead>
               <tr>
                 <th scope="col">ID</th>
-                <th scope="col">Nombre / escenario</th>
+                <th scope="col">Nombre</th>
                 <th scope="col">NIT</th>
-                <th scope="col">Sector socioeconómico</th>
+                <th scope="col">Sector económico</th>
                 <th scope="col">Dirección</th>
                 <th scope="col">Representante legal</th>
                 <th scope="col" class="col-acciones">Acciones</th>
@@ -320,27 +351,28 @@
             </div>
             <div class="campo">
               <label for="pra-periodoAcademico">Periodo académico <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" maxlength="40" placeholder="Ej.: 2026-1">
+              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" minlength="4" maxlength="10" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-periodoPractica">Periodo de práctica</label>
-              <input type="text" id="pra-periodoPractica" name="periodoPractica" maxlength="40" placeholder="Ej.: Práctica I">
+              <label for="pra-periodoPractica">Periodo de práctica <span class="obligatorio">*</span></label>
+              <input type="number" id="pra-periodoPractica" name="periodoPractica" min="1" max="4" placeholder="1-4">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-cursoPractica">Curso de práctica</label>
-              <input type="text" id="pra-cursoPractica" name="cursoPractica" maxlength="80" placeholder="Ej.: Práctica Empresarial 1">
+              <label for="pra-cursoPractica">Curso de práctica <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-cursoPractica" name="cursoPractica" minlength="3" maxlength="32" placeholder="Nombre del curso">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-tipoPractica">Tipo de práctica <span class="obligatorio">*</span></label>
               <select id="pra-tipoPractica" name="tipoPractica">
                 <option value="">Seleccione…</option>
-                <option value="Práctica formativa">Práctica formativa</option>
-                <option value="Práctica productiva">Práctica productiva</option>
-                <option value="Pasantía">Pasantía</option>
-                <option value="Otro">Otro</option>
+                <option value="Artisticas y Culturales">Artísticas y Culturales</option>
+                <option value="Conexion solidaria">Conexión solidaria</option>
+                <option value="Clinica y de la salud">Clínica y de la salud</option>
+                <option value="Laborales">Laborales</option>
+                <option value="Pedagogicas">Pedagógicas</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -348,17 +380,22 @@
               <label for="pra-tipoVinculacion">Tipo de vinculación <span class="obligatorio">*</span></label>
               <select id="pra-tipoVinculacion" name="tipoVinculacion">
                 <option value="">Seleccione…</option>
-                <option value="Contrato de aprendizaje">Contrato de aprendizaje</option>
-                <option value="Vinculación laboral">Vinculación laboral</option>
-                <option value="Convenio interinstitucional">Convenio interinstitucional</option>
-                <option value="Práctica no remunerada">Práctica no remunerada</option>
-                <option value="Otro">Otro</option>
+                <option value="Acto Administrativo">Acto Administrativo</option>
+                <option value="Acta de Inicio practica en la UNAB">Acta de Inicio práctica en la UNAB</option>
+                <option value="Acuerdo de practicas">Acuerdo de prácticas</option>
+                <option value="Convenio especifico de Practicas">Convenio específico de Prácticas</option>
+                <option value="Convenio de cooperacion">Convenio de cooperación</option>
+                <option value="Convenio Docencia Servicio">Convenio Docencia Servicio</option>
+                <option value="Vinculacion Formativa de Empresa">Vinculación Formativa de Empresa</option>
+                <option value="Contrato de Aprendizaje SENA">Contrato de Aprendizaje SENA</option>
+                <option value="Contrato Laboral">Contrato Laboral</option>
+                <option value="Contrato de Prestacion de Servicios">Contrato de Prestación de Servicios</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-areaDesarrollo">Área de desarrollo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" maxlength="120" placeholder="Ej.: Desarrollo de software">
+              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" minlength="3" maxlength="48" placeholder="Según responsabilidades">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -379,22 +416,16 @@
             </div>
             <div class="campo">
               <label for="pra-duracionSemanas">Duración (semanas)</label>
-              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" min="1" max="60" placeholder="Ej.: 16">
+              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" min="1" max="24" placeholder="1-24">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-duracionMeses">Duración (meses)</label>
-              <input type="number" id="pra-duracionMeses" name="duracionMeses" min="1" max="24" placeholder="Ej.: 4">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-jornada">Jornada</label>
+              <label for="pra-jornada">Jornada <span class="obligatorio">*</span></label>
               <select id="pra-jornada" name="jornada">
                 <option value="">Seleccione…</option>
                 <option value="Diurna">Diurna</option>
                 <option value="Nocturna">Nocturna</option>
-                <option value="Mixta">Mixta</option>
-                <option value="Por turnos">Por turnos</option>
+                <option value="Turnos">Turnos</option>
                 <option value="Flexible">Flexible</option>
               </select>
               <small class="error-msg"></small>
@@ -406,7 +437,7 @@
             </div>
             <div class="campo">
               <label for="pra-dedicacionHoras">Dedicación (horas semanales)</label>
-              <input type="number" id="pra-dedicacionHoras" name="dedicacionHoras" min="1" max="60" placeholder="Ej.: 20">
+              <input type="number" id="pra-dedicacionHoras" name="dedicacionHoras" min="6" max="42" placeholder="6-42">
               <small class="error-msg"></small>
             </div>
             <div class="campo campo-check">
@@ -417,11 +448,23 @@
         </fieldset>
 
         <fieldset>
-          <legend>Seguridad social (ARL)</legend>
+          <legend>Seguridad social</legend>
           <div class="campos">
             <div class="campo">
-              <label for="pra-arl">ARL (aseguradora) <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-arl" name="arl" maxlength="60" placeholder="Ej.: Positiva Compañía de Seguros">
+              <label for="pra-arl">ARL<span class="obligatorio">*</span><input list="pra-arl" name="arl"></label>
+              <datalist id="pra-arl" name="arl">
+                <option value="Colmena">Colmena Seguros</option>
+                <option value="Colpatria">AXA Colpatria</option>
+                <option value="Equidad">La Equidad Seguros</option>
+                <option value="Liberty">Liberty Seguros Colombia</option>
+                <option value="MAPFRE">MAPFRE Colombia</option>
+                <option value="Positiva">Positiva Compañía de Seguros</option>
+                <option value="ARL Alfa">Seguros Alfa</option>
+                <option value="Aurora">Seguros de Vida Aurora</option>
+                <option value="Seguros Bolívar">Grupo Bolívar</option>
+                <option value="ARL SURA">Suramericana</option>
+                <option value="Colsanitas">Seguros Colsanitas</option>
+              </datalist>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -430,8 +473,6 @@
                 <option value="">Seleccione…</option>
                 <option value="Empresa">Empresa</option>
                 <option value="Universidad">Universidad</option>
-                <option value="Estudiante">Estudiante</option>
-                <option value="Otro">Otro</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -454,39 +495,38 @@
           <legend>Tutor empresarial</legend>
           <div class="campos">
             <div class="campo">
-              <label for="pra-tutorEmpresarialNombre">Nombre del tutor empresarial <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-tutorEmpresarialNombre" name="tutorEmpresarialNombre" maxlength="120" placeholder="Ej.: Jorge Villamizar">
+              <label for="pra-tutorEmpresarialNombre">Nombre completo <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-tutorEmpresarialNombre" name="tutorEmpresarialNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialCargo">Cargo del tutor empresarial</label>
-              <input type="text" id="pra-tutorEmpresarialCargo" name="tutorEmpresarialCargo" maxlength="100" placeholder="Ej.: Líder de desarrollo">
+              <label for="pra-tutorEmpresarialCargo">Cargo <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-tutorEmpresarialCargo" name="tutorEmpresarialCargo" minlength="3" maxlength="64" placeholder="Rol en la empresa">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento del tutor</label>
+              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento <span class="obligatorio">*</span></label>
               <select id="pra-tutorEmpresarialTipoDocumento" name="tutorEmpresarialTipoDocumento">
                 <option value="">Seleccione…</option>
-                <option value="CC">Cédula de ciudadanía</option>
-                <option value="CE">Cédula de extranjería</option>
-                <option value="PA">Pasaporte</option>
-                <option value="OT">Otro</option>
+                <option value="CC">Cédula de Ciudadanía</option>
+                <option value="CE">Cédula de Extranjería</option>
+                <option value="PPT">Permiso por Protección Temporal</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento del tutor</label>
-              <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento" maxlength="20" placeholder="Ej.: 87654321">
+              <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialTelefono">Teléfono del tutor empresarial</label>
-              <input type="tel" id="pra-tutorEmpresarialTelefono" name="tutorEmpresarialTelefono" maxlength="20" placeholder="Ej.: 3109876543">
+              <label for="pra-tutorEmpresarialTelefono">Número de teléfono <span class="obligatorio">*</span></label>
+              <input type="tel" id="pra-tutorEmpresarialTelefono" name="tutorEmpresarialTelefono" minlength="10" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialCorreo">Correo electrónico del tutor empresarial</label>
-              <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" maxlength="80" placeholder="tutor@empresa.com">
+              <label for="pra-tutorEmpresarialCorreo">Correo electrónico <span class="obligatorio">*</span></label>
+              <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" minlength="8" maxlength="48" placeholder="tutor@empresa.com">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -496,23 +536,23 @@
           <legend>Profesor monitor</legend>
           <div class="campos">
             <div class="campo">
-              <label for="pra-profesorMonitorNombre">Nombre del profesor monitor <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" maxlength="120" placeholder="Ej.: Claudia Marcela Rueda">
+              <label for="pra-profesorMonitorNombre">Nombre completo <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-profesorMonitorTelefono">Teléfono del profesor monitor</label>
-              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" maxlength="20" placeholder="Ej.: 3201234567">
+              <label for="pra-profesorMonitorTelefono">Número de teléfono <span class="obligatorio">*</span></label>
+              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" minlength="10" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-profesorMonitorTelefonoInstitucional">Teléfono institucional del profesor</label>
-              <input type="tel" id="pra-profesorMonitorTelefonoInstitucional" name="profesorMonitorTelefonoInstitucional" maxlength="20" placeholder="Ej.: 6076450000 ext. 123">
+              <label for="pra-profesorMonitorExtensionInstitucional">Extensión institucional</label>
+              <input type="tel" id="pra-profesorMonitorExtensionInstitucional" name="profesorMonitorExtensionInstitucional" maxlength="4" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-profesorMonitorCorreo">Correo electrónico del profesor monitor</label>
-              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" maxlength="80" placeholder="profesor@institucion.edu.co">
+              <label for="pra-profesorMonitorCorreo">Correo electrónico <span class="obligatorio">*</span></label>
+              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" minlength="16" maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="docente@unab.edu.co">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -552,12 +592,6 @@
     </section>
 
   </main>
-
-  <footer class="pie">
-    <div class="contenedor">
-      <p>Prototipo funcional · La información se almacena únicamente en el almacenamiento local de su navegador (localStorage) y no se envía a ningún servicio externo.</p>
-    </div>
-  </footer>
 
   <div class="toast-contenedor" id="toast-contenedor" aria-live="polite"></div>
 

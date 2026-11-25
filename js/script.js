@@ -198,18 +198,6 @@ function formatearFecha(iso) {
   return `${dia}/${mes}/${anio}`;
 }
 
-/** Calcula la edad a partir de una fecha de nacimiento ISO. */
-function calcularEdad(fechaISO) {
-  if (!fechaISO) return null;
-  const nacimiento = new Date(`${fechaISO}T00:00:00`);
-  if (Number.isNaN(nacimiento.getTime())) return null;
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - nacimiento.getFullYear();
-  const meses = hoy.getMonth() - nacimiento.getMonth();
-  if (meses < 0 || (meses === 0 && hoy.getDate() < nacimiento.getDate())) edad -= 1;
-  return edad >= 0 && edad <= 130 ? edad : null;
-}
-
 /** Formulario de una entidad. */
 function obtenerForm(entidad) {
   return document.getElementById(`form-${SINGULAR[entidad]}`);
@@ -335,7 +323,6 @@ const REGLAS = {
     numeroDocumento: { requerido: true, tipo: 'texto', patron: /^[A-Za-z0-9.-]{4,20}$/, mensaje: 'Ingrese un número de documento válido (4 a 20 caracteres).' },
     lugarExpedicion: { tipo: 'texto', maxLen: 80 },
     fechaNacimiento: { requerido: true, tipo: 'fecha' },
-    edad: { tipo: 'numero', min: 15, max: 100 },
     idEstudiantil: { requerido: true, tipo: 'texto', patron: /^[A-Za-z0-9-]{3,20}$/, mensaje: 'Ingrese un ID estudiantil válido (3 a 20 caracteres).' },
     semestre: { requerido: true, tipo: 'numero', min: 1, max: 12 },
     cohorte: { tipo: 'texto', maxLen: 30 },
@@ -348,7 +335,7 @@ const REGLAS = {
   empresas: {
     nombre: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 120 },
     nit: { requerido: true, tipo: 'texto', patron: /^[0-9]{6,12}(-[0-9])?$/, mensaje: 'Ingrese un NIT válido (ej.: 900123456-7).' },
-    sectorSocioeconomico: { requerido: true },
+    sectorEconomico: { requerido: true },
     direccion: { requerido: true, tipo: 'texto', minLen: 5, maxLen: 150 },
     jornada: {},
     representanteLegalNombre: { tipo: 'texto', maxLen: 120 },
@@ -364,7 +351,6 @@ const REGLAS = {
     fechaInicio: { requerido: true, tipo: 'fecha' },
     fechaFin: { requerido: true, tipo: 'fecha' },
     duracionSemanas: { tipo: 'numero', min: 1, max: 60 },
-    duracionMeses: { tipo: 'numero', min: 1, max: 24 },
     tipoPractica: { requerido: true },
     areaDesarrollo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 120 },
     tipoVinculacion: { requerido: true },
@@ -383,7 +369,7 @@ const REGLAS = {
     tutorEmpresarialCorreo: { tipo: 'email' },
     profesorMonitorNombre: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 120 },
     profesorMonitorTelefono: { tipo: 'telefono' },
-    profesorMonitorTelefonoInstitucional: { tipo: 'telefono' },
+    profesorMonitorExtensionInstitucional: { tipo: 'telefono' },
     profesorMonitorCorreo: { tipo: 'email' },
   },
 };
@@ -502,12 +488,6 @@ function validacionesAdicionales(entidad, valores, errores) {
   if (entidad === 'estudiantes') {
     if (valores.fechaNacimiento && valores.fechaNacimiento > hoyISO()) {
       errores.fechaNacimiento = 'La fecha de nacimiento no puede ser posterior al día de hoy.';
-    }
-    if (valores.edad !== null && valores.fechaNacimiento) {
-      const esperada = calcularEdad(valores.fechaNacimiento);
-      if (esperada !== null && Math.abs(esperada - valores.edad) > 1) {
-        errores.edad = 'La edad no coincide con la fecha de nacimiento indicada.';
-      }
     }
   }
 
@@ -668,7 +648,7 @@ function filaEmpresa(r) {
       <td>${r.id}</td>
       <td>${esc(r.nombre)}</td>
       <td>${esc(r.nit)}</td>
-      <td>${esc(r.sectorSocioeconomico) || '—'}</td>
+      <td>${esc(r.sectorEconomico) || '—'}</td>
       <td>${esc(r.direccion)}</td>
       <td>${esc(r.representanteLegalNombre) || '—'}</td>
       <td class="col-acciones">${botonesAccion(r.id)}</td>
@@ -729,7 +709,6 @@ const DETALLES = {
         ['numeroDocumento', 'Número de documento'],
         ['lugarExpedicion', 'Lugar de expedición'],
         ['fechaNacimiento', 'Fecha de nacimiento'],
-        ['edad', 'Edad'],
       ],
     },
     {
@@ -751,8 +730,8 @@ const DETALLES = {
     {
       titulo: 'Contacto de emergencia',
       campos: [
-        ['contactoEmergenciaNombre', 'Nombre del contacto'],
-        ['contactoEmergenciaTelefono', 'Teléfono del contacto'],
+        ['contactoEmergenciaNombre', 'Nombre completo'],
+        ['contactoEmergenciaTelefono', 'Número de teléfono'],
       ],
     },
   ],
@@ -760,9 +739,9 @@ const DETALLES = {
     {
       titulo: 'Datos generales',
       campos: [
-        ['nombre', 'Nombre (escenario de práctica)'],
+        ['nombre', 'Nombre'],
         ['nit', 'NIT'],
-        ['sectorSocioeconomico', 'Sector socioeconómico'],
+        ['sectorEconomico', 'Sector económico'],
         ['direccion', 'Dirección'],
         ['jornada', 'Jornada'],
       ],
@@ -770,7 +749,7 @@ const DETALLES = {
     {
       titulo: 'Representante legal',
       campos: [
-        ['representanteLegalNombre', 'Nombre del representante'],
+        ['representanteLegalNombre', 'Nombre completo'],
         ['representanteLegalTipoDocumento', 'Tipo de documento'],
         ['representanteLegalNumeroDocumento', 'Número de documento'],
       ],
@@ -796,7 +775,6 @@ const DETALLES = {
         ['fechaInicio', 'Fecha de inicio'],
         ['fechaFin', 'Fecha de finalización'],
         ['duracionSemanas', 'Duración (semanas)'],
-        ['duracionMeses', 'Duración (meses)'],
         ['jornada', 'Jornada'],
         ['horario', 'Horario'],
         ['dedicacionHoras', 'Dedicación (horas semanales)'],
@@ -804,9 +782,9 @@ const DETALLES = {
       ],
     },
     {
-      titulo: 'Seguridad social (ARL)',
+      titulo: 'Seguridad social',
       campos: [
-        ['arl', 'ARL (aseguradora)'],
+        ['arl', 'ARL'],
         ['pagadorArl', 'Pagador de la ARL'],
         ['nivelRiesgo', 'Nivel de riesgo'],
       ],
@@ -814,7 +792,7 @@ const DETALLES = {
     {
       titulo: 'Tutor empresarial',
       campos: [
-        ['tutorEmpresarialNombre', 'Nombre'],
+        ['tutorEmpresarialNombre', 'Nombre completo'],
         ['tutorEmpresarialCargo', 'Cargo'],
         ['tutorEmpresarialTipoDocumento', 'Tipo de documento'],
         ['tutorEmpresarialNumeroDocumento', 'Número de documento'],
@@ -825,9 +803,9 @@ const DETALLES = {
     {
       titulo: 'Profesor monitor',
       campos: [
-        ['profesorMonitorNombre', 'Nombre'],
+        ['profesorMonitorNombre', 'Nombre completo'],
         ['profesorMonitorTelefono', 'Teléfono'],
-        ['profesorMonitorTelefonoInstitucional', 'Teléfono institucional'],
+        ['profesorMonitorExtensionInstitucional', 'Extensión institucional'],
         ['profesorMonitorCorreo', 'Correo electrónico'],
       ],
     },
@@ -1074,13 +1052,6 @@ function init() {
   configurarModulo('estudiantes');
   configurarModulo('empresas');
   configurarModulo('practicas');
-
-  // Cálculo automático de la edad a partir de la fecha de nacimiento.
-  document.getElementById('est-fechaNacimiento').addEventListener('change', () => {
-    const edad = calcularEdad(document.getElementById('est-fechaNacimiento').value);
-    if (edad !== null) document.getElementById('est-edad').value = edad;
-  });
-
   refrescarSelectsRelacion();
   renderTabla('estudiantes');
   renderTabla('empresas');

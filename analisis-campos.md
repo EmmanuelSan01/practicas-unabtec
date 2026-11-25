@@ -69,7 +69,7 @@ La plataforma será usada por el coordinador de cada programa, por lo que **no s
 | --- | --- | --- | --- |
 | Nombre (escenario de práctica) | text | Sí | FO-37, FO-02, FO-22, FO-24 |
 | NIT | text | Sí | FO-02, FO-22 |
-| Sector socioeconómico | select | Sí | FO-02, FO-22 |
+| Sector Económico | select | Sí | FO-02, FO-22 |
 | Dirección | text | Sí | FO-02, FO-22, FO-29 |
 | Jornada | select | No | FO-29 |
 | Nombre del representante legal | text | Condicional* | FO-02, FO-22 |
