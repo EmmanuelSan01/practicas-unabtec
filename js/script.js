@@ -1,22 +1,5 @@
 'use strict';
 
-/* ============================================================
-   Gestión de Prácticas Académicas · Facultad de Estudios
-   Técnicos y Tecnológicos — Lógica del prototipo
-
-   Capas del script:
-     1. Configuración y estado global
-     2. Capa de almacenamiento (localStorage)
-     3. Utilidades generales
-     4. Navegación por pestañas
-     5. Notificaciones (toasts) y modal de confirmación
-     6. Validación de formularios
-     7. Selects de relación (prácticas)
-     8. Render de tablas y filas de detalle
-     9. Operaciones CRUD y flujo de edición / eliminación
-    10. Inicialización
-   ============================================================ */
-
 /* ------------------------------------------------------------
    1. Configuración y estado global
    ------------------------------------------------------------ */
@@ -63,12 +46,12 @@ const COLUMNAS = {
 };
 
 const TIPOS_DOCUMENTO = {
-  CC: 'Cédula de ciudadanía',
-  CE: 'Cédula de extranjería',
-  TI: 'Tarjeta de identidad',
-  RC: 'Registro civil',
+  CC: 'Cédula de Ciudadanía',
+  CE: 'Cédula de Extranjería',
+  TI: 'Tarjeta de Identidad',
+  PPT: 'Permiso por Protección Temporal',
+  RC: 'Registro Civil',
   PA: 'Pasaporte',
-  PE: 'Permiso especial de permanencia',
   OT: 'Otro',
 };
 
@@ -198,6 +181,84 @@ function formatearFecha(iso) {
   return `${dia}/${mes}/${anio}`;
 }
 
+/** Da formato de pesos colombianos a un monto numérico (ej.: $1.200.000). */
+function formatearPesos(monto) {
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(monto);
+}
+
+/** Interpreta un valor escrito en pesos colombianos: acepta puntos, comas,
+ *  espacios y el símbolo $ como separadores (ej.: «1.200.000» → 1200000). */
+function parsearPesos(valor) {
+  const digitos = String(valor).replace(/[^0-9]/g, '');
+  if (!/^\d{1,10}$/.test(digitos)) return null;
+  return Number(digitos);
+}
+
+/** Convierte un texto a MAYÚSCULAS SIN TILDES (conserva la Ñ) y compacta
+ *  los espacios internos. Se usa para los valores del datalist de estudiantes. */
+function normalizarTexto(texto) {
+  return String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, (marca) => (marca === '\u0303' ? marca : ''))
+    .normalize('NFC')
+    .toUpperCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Calcula la duración en semanas entre dos fechas ISO (YYYY-MM-DD),
+ * contando el día de inicio y redondeando hacia arriba.
+ * @returns {number|null} Semanas totales o null si las fechas no son válidas.
+ */
+function calcularDuracionSemanas(fechaInicioISO, fechaFinISO) {
+  if (!fechaInicioISO || !fechaFinISO) return null;
+  const MS_POR_DIA = 24 * 60 * 60 * 1000;
+  const inicio = new Date(`${fechaInicioISO}T00:00:00`);
+  const fin = new Date(`${fechaFinISO}T00:00:00`);
+  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) return null;
+  const dias = Math.floor((fin - inicio) / MS_POR_DIA);
+  return Math.ceil(dias / 7);
+}
+
+/**
+ * Convierte una duración en semanas a meses, considerando que un mes
+ * equivale exactamente a 4 semanas. El resultado se redondea a un decimal.
+ * Nota: implementada para su uso posterior (generación de documentos);
+ * por ahora no se invoca ni su resultado se almacena.
+ * @returns {number|null}
+ */
+function calcularDuracionMeses(duracionSemanas) {
+  if (duracionSemanas === null || duracionSemanas === undefined) return null;
+  return Math.round((duracionSemanas / 4) * 10) / 10;
+}
+
+/**
+ * Calcula la edad en años cumplidos a partir de la fecha de nacimiento.
+ * Toma como referencia la fecha actual en el momento de la invocación,
+ * salvo que se suministre una fecha de referencia explícita (para usos
+ * futuros, p. ej. generar un documento con fecha distinta a la de hoy).
+ * La edad no se almacena localmente.
+ * @param {string} fechaNacimientoISO Fecha de nacimiento (YYYY-MM-DD).
+ * @param {Date|string} [fechaReferencia] Fecha de referencia; por defecto, ahora.
+ * @returns {number|null} Edad en años o null si la fecha no es válida.
+ */
+function calcularEdad(fechaNacimientoISO, fechaReferencia = new Date()) {
+  if (!fechaNacimientoISO) return null;
+  const nacimiento = new Date(`${fechaNacimientoISO}T00:00:00`);
+  if (Number.isNaN(nacimiento.getTime())) return null;
+  const referencia = fechaReferencia instanceof Date ? fechaReferencia : new Date(`${fechaReferencia}T00:00:00`);
+  if (Number.isNaN(referencia.getTime())) return null;
+  let edad = referencia.getFullYear() - nacimiento.getFullYear();
+  const meses = referencia.getMonth() - nacimiento.getMonth();
+  if (meses < 0 || (meses === 0 && referencia.getDate() < nacimiento.getDate())) edad -= 1;
+  return edad >= 0 && edad <= 130 ? edad : null;
+}
+
 /** Formulario de una entidad. */
 function obtenerForm(entidad) {
   return document.getElementById(`form-${SINGULAR[entidad]}`);
@@ -318,59 +379,61 @@ const REGEX_TELEFONO = /^\+?[0-9\s().-]{7,20}$/;
  */
 const REGLAS = {
   estudiantes: {
-    nombre: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 100 },
+    nombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
     tipoDocumento: { requerido: true },
-    numeroDocumento: { requerido: true, tipo: 'texto', patron: /^[A-Za-z0-9.-]{4,20}$/, mensaje: 'Ingrese un número de documento válido (4 a 20 caracteres).' },
-    lugarExpedicion: { tipo: 'texto', maxLen: 80 },
+    numeroDocumento: { requerido: true, tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
+    lugarExpedicion: { requerido: true, tipo: 'texto', maxLen: 32 },
     fechaNacimiento: { requerido: true, tipo: 'fecha' },
-    idEstudiantil: { requerido: true, tipo: 'texto', patron: /^[A-Za-z0-9-]{3,20}$/, mensaje: 'Ingrese un ID estudiantil válido (3 a 20 caracteres).' },
-    semestre: { requerido: true, tipo: 'numero', min: 1, max: 12 },
-    cohorte: { tipo: 'texto', maxLen: 30 },
+    idEstudiantil: { requerido: true, tipo: 'texto', minLen: 9, maxLen: 11, patron: /^[A-Za-z0-9-]+$/, mensaje: 'Ingrese un ID estudiantil válido (ej.: U01234567).' },
+    cohorte: { requerido: true, tipo: 'texto', minLen: 5, maxLen: 20 },
+    semestre: { requerido: true, tipo: 'numero', min: 1, max: 10 },
     telefono: { requerido: true, tipo: 'telefono' },
-    correo: { requerido: true, tipo: 'email' },
-    eps: { tipo: 'texto', maxLen: 60 },
-    contactoEmergenciaNombre: { tipo: 'texto', maxLen: 100 },
-    contactoEmergenciaTelefono: { tipo: 'telefono' },
+    correo: { requerido: true, tipo: 'email', patron: /@unab\.edu\.co$/i, mensaje: 'El correo electrónico debe ser institucional (@unab.edu.co).' },
+    eps: { requerido: true, tipo: 'texto', maxLen: 60 },
+    contactoEmergenciaNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
+    contactoEmergenciaTelefono: { requerido: true, tipo: 'telefono' },
   },
   empresas: {
-    nombre: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 120 },
-    nit: { requerido: true, tipo: 'texto', patron: /^[0-9]{6,12}(-[0-9])?$/, mensaje: 'Ingrese un NIT válido (ej.: 900123456-7).' },
+    nombre: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
+    nit: { requerido: true, tipo: 'texto', maxLen: 14, patron: /^[0-9]{6,12}(\.[0-9]{3})*(-[0-9])?$/, mensaje: 'Ingrese un NIT válido (ej.: 890200499-9 o 890.200.499-9).' },
     sectorEconomico: { requerido: true },
-    direccion: { requerido: true, tipo: 'texto', minLen: 5, maxLen: 150 },
-    jornada: {},
-    representanteLegalNombre: { tipo: 'texto', maxLen: 120 },
+    direccion: { requerido: true, tipo: 'texto', minLen: 8, maxLen: 128 },
+    jornada: { requerido: true },
+    representanteLegalNombre: { tipo: 'texto', maxLen: 96 },
     representanteLegalTipoDocumento: {},
-    representanteLegalNumeroDocumento: { tipo: 'texto', patron: /^[A-Za-z0-9.-]{4,20}$/, mensaje: 'Ingrese un número de documento válido (4 a 20 caracteres).' },
+    representanteLegalNumeroDocumento: { tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
   },
   practicas: {
-    estudianteId: { requerido: true, tipo: 'numero', min: 1 },
-    empresaId: { requerido: true, tipo: 'numero', min: 1 },
-    periodoAcademico: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 40 },
-    periodoPractica: { tipo: 'texto', maxLen: 40 },
-    cursoPractica: { tipo: 'texto', maxLen: 80 },
+    estudiante: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 96 },
+    empresa: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
+    periodoAcademico: { requerido: true, tipo: 'texto', minLen: 4, maxLen: 10 },
+    periodoPractica: { requerido: true, tipo: 'numero', min: 1, max: 4 },
+    cursoPractica: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 32 },
+    tipoPractica: { requerido: true },
+    areaDesarrollo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 48 },
+    tipoVinculacion: { requerido: true },
     fechaInicio: { requerido: true, tipo: 'fecha' },
     fechaFin: { requerido: true, tipo: 'fecha' },
-    duracionSemanas: { tipo: 'numero', min: 1, max: 60 },
-    tipoPractica: { requerido: true },
-    areaDesarrollo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 120 },
-    tipoVinculacion: { requerido: true },
-    jornada: {},
-    horario: { tipo: 'texto', maxLen: 80 },
-    dedicacionHoras: { tipo: 'numero', min: 1, max: 60 },
-    remuneracion: { tipo: 'booleano' },
+    diasTrabajo: { tipo: 'dias' },
+    mananaInicio: { tipo: 'hora', min: '06:00', max: '08:00' },
+    mananaFin: { tipo: 'hora', min: '10:00', max: '12:00' },
+    tardeInicio: { tipo: 'hora', min: '12:00', max: '14:00' },
+    tardeFin: { tipo: 'hora', min: '17:00', max: '19:00' },
+    dedicacionHoras: { tipo: 'numero', min: 6, max: 42 },
+    auxilioEconomico: { tipo: 'pesos' },
     arl: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 60 },
     pagadorArl: { requerido: true },
     nivelRiesgo: { requerido: true },
-    tutorEmpresarialNombre: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 120 },
-    tutorEmpresarialCargo: { tipo: 'texto', maxLen: 100 },
-    tutorEmpresarialTipoDocumento: {},
-    tutorEmpresarialNumeroDocumento: { tipo: 'texto', patron: /^[A-Za-z0-9.-]{4,20}$/, mensaje: 'Ingrese un número de documento válido (4 a 20 caracteres).' },
-    tutorEmpresarialTelefono: { tipo: 'telefono' },
-    tutorEmpresarialCorreo: { tipo: 'email' },
-    profesorMonitorNombre: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 120 },
-    profesorMonitorTelefono: { tipo: 'telefono' },
-    profesorMonitorExtensionInstitucional: { tipo: 'telefono' },
-    profesorMonitorCorreo: { tipo: 'email' },
+    tutorEmpresarialNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
+    tutorEmpresarialCargo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 64 },
+    tutorEmpresarialTipoDocumento: { requerido: true },
+    tutorEmpresarialNumeroDocumento: { requerido: true, tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
+    tutorEmpresarialTelefono: { requerido: true, tipo: 'telefono' },
+    tutorEmpresarialCorreo: { requerido: true, tipo: 'email' },
+    profesorMonitorNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
+    profesorMonitorTelefono: { requerido: true, tipo: 'telefono' },
+    profesorMonitorExtensionInstitucional: { tipo: 'texto', patron: /^[0-9]{2,4}$/, mensaje: 'La extensión debe contener entre 2 y 4 dígitos.' },
+    profesorMonitorCorreo: { requerido: true, tipo: 'email', patron: /@unab\.edu\.co$/i, mensaje: 'El correo electrónico debe ser institucional (@unab.edu.co).' },
   },
 };
 
@@ -381,6 +444,13 @@ function leerValorInput(input) {
   return valor === '' ? null : valor;
 }
 
+/** Recoge los días marcados en el checklist de días de trabajo. */
+function leerDiasSeleccionados(form) {
+  const casillas = form.elements.diasTrabajo;
+  if (!casillas) return [];
+  return Array.from(casillas).filter((casilla) => casilla.checked).map((casilla) => casilla.value);
+}
+
 /** Valida el formulario de una entidad y devuelve { ok, valores, errores }. */
 function validarFormulario(entidad) {
   const form = obtenerForm(entidad);
@@ -388,6 +458,12 @@ function validarFormulario(entidad) {
   const errores = {};
 
   for (const [campo, reglas] of Object.entries(REGLAS[entidad])) {
+    // Los grupos de casillas (checklist de días) se recogen de forma especial.
+    if (reglas.tipo === 'dias') {
+      valores[campo] = leerDiasSeleccionados(form);
+      continue;
+    }
+
     const input = form.elements[campo];
     if (!input) continue;
     const valor = leerValorInput(input);
@@ -450,6 +526,32 @@ function validarFormulario(entidad) {
         }
         break;
       }
+      case 'hora': {
+        const hora = String(valor);
+        if (!/^\d{2}:\d{2}$/.test(hora)) {
+          errores[campo] = 'Ingrese una hora válida.';
+        } else if (Number(hora.slice(3)) % 30 !== 0) {
+          errores[campo] = 'Seleccione la hora en intervalos de 30 minutos (ej.: 07:00, 07:30).';
+        } else if (reglas.min && hora < reglas.min) {
+          errores[campo] = `La hora mínima permitida es ${reglas.min}.`;
+        } else if (reglas.max && hora > reglas.max) {
+          errores[campo] = `La hora máxima permitida es ${reglas.max}.`;
+        } else {
+          valores[campo] = hora;
+        }
+        break;
+      }
+      case 'pesos': {
+        const monto = parsearPesos(valor);
+        if (monto === null) {
+          errores[campo] = 'Ingrese el valor solo con números (ej.: 1.200.000).';
+        } else if (monto <= 0) {
+          errores[campo] = 'El auxilio económico debe ser mayor que cero.';
+        } else {
+          valores[campo] = monto;
+        }
+        break;
+      }
       case 'booleano': {
         valores[campo] = !!valor;
         break;
@@ -477,7 +579,7 @@ function validarFormulario(entidad) {
   if (Object.keys(errores).length > 0) {
     const primerCampo = Object.keys(errores)[0];
     const input = form.elements[primerCampo];
-    if (input) input.focus();
+    if (input instanceof Element) input.focus();
   }
 
   return { ok: Object.keys(errores).length === 0, valores, errores };
@@ -503,21 +605,95 @@ function validacionesAdicionales(entidad, valores, errores) {
   }
 
   if (entidad === 'practicas') {
+    // Relación con el estudiante: el nombre escrito se resuelve al identificador.
+    valores.estudianteId = null;
+    valores.empresaId = null;
+    if (valores.estudiante) {
+      const estudiante = buscarEstudiantePorNombre(valores.estudiante);
+      if (!estudiante) {
+        errores.estudiante = 'El nombre indicado no coincide con ningún estudiante registrado.';
+      } else {
+        valores.estudianteId = estudiante.id;
+      }
+    }
+    if (valores.empresa) {
+      const empresa = buscarEmpresaPorNombre(valores.empresa);
+      if (!empresa) {
+        errores.empresa = 'El nombre indicado no coincide con ninguna empresa registrada.';
+      } else {
+        valores.empresaId = empresa.id;
+      }
+    }
+    // El registro guarda únicamente los identificadores de las relaciones.
+    delete valores.estudiante;
+    delete valores.empresa;
+
+    // Orden de las fechas y duración en semanas calculada automáticamente.
+    valores.duracionSemanas = null;
     if (valores.fechaInicio && valores.fechaFin && valores.fechaFin < valores.fechaInicio) {
       errores.fechaFin = 'La fecha de finalización debe ser igual o posterior a la fecha de inicio.';
+    } else if (valores.fechaInicio && valores.fechaFin) {
+      const semanas = calcularDuracionSemanas(valores.fechaInicio, valores.fechaFin);
+      if (semanas !== null && semanas > 24) {
+        errores.fechaFin = 'La duración de la práctica no puede superar las 24 semanas.';
+      } else if (semanas !== null) {
+        valores.duracionSemanas = semanas;
+      }
     }
-    if (valores.estudianteId !== null && !buscarPorId('estudiantes', valores.estudianteId)) {
-      errores.estudianteId = 'El estudiante seleccionado no existe. Verifique los registros.';
+
+    // Al menos un día de trabajo.
+    if (!valores.diasTrabajo || valores.diasTrabajo.length === 0) {
+      errores.diasTrabajo = 'Seleccione al menos un día de trabajo.';
     }
-    if (valores.empresaId !== null && !buscarPorId('empresas', valores.empresaId)) {
-      errores.empresaId = 'La empresa seleccionada no existe. Verifique los registros.';
+
+    // Jornada de la mañana: requiere tanto el inicio como la finalización.
+    const mananaCompleta = Boolean(valores.mananaInicio) && Boolean(valores.mananaFin);
+    if ((valores.mananaInicio || valores.mananaFin) && !mananaCompleta) {
+      if (!valores.mananaInicio) errores.mananaInicio = 'Defina tanto el inicio como la finalización de la jornada de la mañana.';
+      if (!valores.mananaFin) errores.mananaFin = 'Defina tanto el inicio como la finalización de la jornada de la mañana.';
+    } else if (mananaCompleta && valores.mananaFin <= valores.mananaInicio) {
+      errores.mananaFin = 'La finalización de la mañana debe ser posterior a la hora de inicio.';
     }
+    valores.jornadaManana = mananaCompleta ? { inicio: valores.mananaInicio, fin: valores.mananaFin } : null;
+
+    // Jornada de la tarde: requiere tanto el inicio como la finalización.
+    const tardeCompleta = Boolean(valores.tardeInicio) && Boolean(valores.tardeFin);
+    if ((valores.tardeInicio || valores.tardeFin) && !tardeCompleta) {
+      if (!valores.tardeInicio) errores.tardeInicio = 'Defina tanto el inicio como la finalización de la jornada de la tarde.';
+      if (!valores.tardeFin) errores.tardeFin = 'Defina tanto el inicio como la finalización de la jornada de la tarde.';
+    } else if (tardeCompleta && valores.tardeFin <= valores.tardeInicio) {
+      errores.tardeFin = 'La finalización de la tarde debe ser posterior a la hora de inicio.';
+    }
+    valores.jornadaTarde = tardeCompleta ? { inicio: valores.tardeInicio, fin: valores.tardeFin } : null;
+
+    // Debe configurarse al menos una jornada (mañana o tarde).
+    if (!valores.jornadaManana && !valores.jornadaTarde && !errores.mananaInicio && !errores.tardeInicio) {
+      errores.mananaInicio = 'Configure al menos una jornada (mañana o tarde).';
+    }
+
+    // Las horas sueltas no se almacenan: se guarda la estructura de cada jornada.
+    delete valores.mananaInicio;
+    delete valores.mananaFin;
+    delete valores.tardeInicio;
+    delete valores.tardeFin;
   }
 }
 
 /** Muestra el mensaje de error junto al campo correspondiente. */
 function marcarError(entidad, campo, mensaje) {
   const form = obtenerForm(entidad);
+
+  // Los grupos de casillas (checklist de días) marcan su propio contenedor.
+  if (campo === 'diasTrabajo') {
+    const contenedor = document.getElementById('grupo-dias-trabajo');
+    if (contenedor) {
+      contenedor.classList.add('invalido');
+      const mensajeElemento = contenedor.querySelector('.error-msg');
+      if (mensajeElemento) mensajeElemento.textContent = mensaje;
+    }
+    return;
+  }
+
   const input = form.elements[campo];
   if (!input) return;
   const contenedor = input.closest('.campo') || input.closest('.campo-check');
@@ -530,7 +706,7 @@ function marcarError(entidad, campo, mensaje) {
 
 /** Limpia todos los mensajes de error de un formulario. */
 function limpiarErrores(form) {
-  form.querySelectorAll('.campo.invalido, .campo-check.invalido').forEach((contenedor) => {
+  form.querySelectorAll('.campo.invalido, .campo-check.invalido, .campo-grupo.invalido').forEach((contenedor) => {
     contenedor.classList.remove('invalido');
     const mensaje = contenedor.querySelector('.error-msg');
     if (mensaje) mensaje.textContent = '';
@@ -542,7 +718,7 @@ function limpiarErrores(form) {
 function configurarLimpiezaDeErrores(entidad) {
   const form = obtenerForm(entidad);
   form.addEventListener('input', (evento) => {
-    const contenedor = evento.target.closest('.campo') || evento.target.closest('.campo-check');
+    const contenedor = evento.target.closest('.campo, .campo-check, .campo-grupo');
     if (!contenedor || !contenedor.classList.contains('invalido')) return;
     contenedor.classList.remove('invalido');
     const mensaje = contenedor.querySelector('.error-msg');
@@ -552,42 +728,60 @@ function configurarLimpiezaDeErrores(entidad) {
 }
 
 /* ------------------------------------------------------------
-   7. Selects de relación (prácticas)
+   7. Datalists de relación (prácticas)
    ------------------------------------------------------------ */
 
-/** Reconstruye las opciones de los selects de estudiante y empresa. */
-function refrescarSelectsRelacion() {
-  poblarSelect(
-    document.getElementById('pra-estudianteId'),
-    data.estudiantes.map((est) => ({
-      valor: est.id,
-      texto: `${est.nombre} · ID ${est.idEstudiantil || 'sin ID'}`,
-    })),
-    '— Sin estudiantes registrados —'
+/** Busca un estudiante por su nombre, sin distinguir mayúsculas ni tildes. */
+function buscarEstudiantePorNombre(nombre) {
+  const objetivo = normalizarTexto(nombre);
+  if (!objetivo) return undefined;
+  return data.estudiantes.find((estudiante) => normalizarTexto(estudiante.nombre) === objetivo);
+}
+
+/** Busca una empresa por su nombre, sin distinguir mayúsculas ni tildes. */
+function buscarEmpresaPorNombre(nombre) {
+  const objetivo = normalizarTexto(nombre);
+  if (!objetivo) return undefined;
+  return data.empresas.find((empresa) => normalizarTexto(empresa.nombre) === objetivo);
+}
+
+/** Reconstruye las opciones de los datalists de estudiante y empresa.
+ *  Estudiantes: nombre en MAYÚSCULAS y SIN TILDES.
+ *  Empresas: únicamente el nombre de la empresa. */
+function refrescarDatalistsRelacion() {
+  poblarDatalist(
+    document.getElementById('datalist-estudiantes'),
+    data.estudiantes.map((est) => normalizarTexto(est.nombre))
   );
-  poblarSelect(
-    document.getElementById('pra-empresaId'),
-    data.empresas.map((emp) => ({
-      valor: emp.id,
-      texto: `${emp.nombre} · NIT ${emp.nit || 'sin NIT'}`,
-    })),
-    '— Sin empresas registradas —'
+  poblarDatalist(
+    document.getElementById('datalist-empresas'),
+    data.empresas.map((emp) => emp.nombre)
   );
   actualizarAvisoPracticas();
 }
 
-/** Puebla un select conservando la selección actual si sigue válida. */
-function poblarSelect(select, opciones, textoVacio) {
-  const valorActual = select.value;
-  select.innerHTML = '';
-  if (!opciones.length) {
-    select.add(new Option(textoVacio, ''));
-    return;
-  }
-  select.add(new Option('Seleccione una opción', ''));
-  opciones.forEach((opcion) => select.add(new Option(opcion.texto, String(opcion.valor))));
-  if (valorActual && opciones.some((opcion) => String(opcion.valor) === valorActual)) {
-    select.value = valorActual;
+/** Puebla un datalist con una lista de valores (sin duplicados). */
+function poblarDatalist(datalist, valores) {
+  if (!datalist) return;
+  datalist.innerHTML = '';
+  [...new Set(valores)].forEach((valor) => {
+    const opcion = document.createElement('option');
+    opcion.value = valor;
+    datalist.appendChild(opcion);
+  });
+}
+
+/** Ajusta el texto de un input de relación al valor canónico del datalist
+ *  cuando el nombre escrito coincide con un registro existente. */
+function canonicalizarInputRelacion(idInput) {
+  const input = document.getElementById(idInput);
+  if (!input || !input.value.trim()) return;
+  if (idInput === 'pra-estudiante') {
+    const estudiante = buscarEstudiantePorNombre(input.value);
+    if (estudiante) input.value = normalizarTexto(estudiante.nombre);
+  } else if (idInput === 'pra-empresa') {
+    const empresa = buscarEmpresaPorNombre(input.value);
+    if (empresa) input.value = empresa.nombre;
   }
 }
 
@@ -770,15 +964,21 @@ const DETALLES = {
       ],
     },
     {
-      titulo: 'Fechas, jornada y dedicación',
+      titulo: 'Fechas y dedicación',
       campos: [
         ['fechaInicio', 'Fecha de inicio'],
         ['fechaFin', 'Fecha de finalización'],
         ['duracionSemanas', 'Duración (semanas)'],
-        ['jornada', 'Jornada'],
-        ['horario', 'Horario'],
         ['dedicacionHoras', 'Dedicación (horas semanales)'],
-        ['remuneracion', 'Remuneración'],
+        ['auxilioEconomico', 'Auxilio económico (mensual)'],
+      ],
+    },
+    {
+      titulo: 'Horario de práctica',
+      campos: [
+        ['diasTrabajo', 'Días de trabajo'],
+        ['jornadaManana', 'Jornada de la mañana'],
+        ['jornadaTarde', 'Jornada de la tarde'],
       ],
     },
     {
@@ -824,8 +1024,14 @@ function formatearCampo(entidad, clave, registro) {
     const empresa = buscarPorId('empresas', valor);
     return empresa ? esc(`${empresa.nombre} · NIT ${empresa.nit || 'sin NIT'}`) : 'Registro no encontrado';
   }
+  if (clave === 'diasTrabajo') {
+    return Array.isArray(valor) && valor.length ? esc(valor.join(', ')) : '—';
+  }
+  if (clave === 'jornadaManana' || clave === 'jornadaTarde') {
+    return valor && valor.inicio && valor.fin ? esc(`${valor.inicio} a ${valor.fin}`) : '—';
+  }
   if (valor === null || valor === undefined || valor === '') return '—';
-  if (clave === 'remuneracion') return valor ? 'Sí' : 'No';
+  if (clave === 'auxilioEconomico') return esc(formatearPesos(valor));
   if (clave.startsWith('fecha')) return formatearFecha(valor);
   if (clave === 'tipoDocumento' || clave === 'representanteLegalTipoDocumento' || clave === 'tutorEmpresarialTipoDocumento') {
     return esc(TIPOS_DOCUMENTO[valor] || valor);
@@ -891,7 +1097,7 @@ function alternarDetalle(entidad, id, boton) {
 function iniciarEdicion(entidad, id) {
   const registro = buscarPorId(entidad, id);
   if (!registro) return;
-  if (entidad === 'practicas') refrescarSelectsRelacion();
+  if (entidad === 'practicas') refrescarDatalistsRelacion();
   poblarFormulario(entidad, registro);
   edicion[entidad] = id;
   actualizarCabeceraFormulario(entidad, registro);
@@ -902,6 +1108,27 @@ function iniciarEdicion(entidad, id) {
 function poblarFormulario(entidad, registro) {
   const form = obtenerForm(entidad);
   Object.keys(REGLAS[entidad]).forEach((campo) => {
+    if (entidad === 'practicas') {
+      // El checklist de días se reparte sobre sus casillas.
+      if (campo === 'diasTrabajo') {
+        const dias = Array.isArray(registro.diasTrabajo) ? registro.diasTrabajo : [];
+        Array.from(form.elements.diasTrabajo).forEach((casilla) => {
+          casilla.checked = dias.includes(casilla.value);
+        });
+        return;
+      }
+      // Las relaciones se muestran con el nombre canónico del datalist.
+      if (campo === 'estudiante') {
+        const estudiante = buscarPorId('estudiantes', registro.estudianteId);
+        form.elements.estudiante.value = estudiante ? normalizarTexto(estudiante.nombre) : '';
+        return;
+      }
+      if (campo === 'empresa') {
+        const empresa = buscarPorId('empresas', registro.empresaId);
+        form.elements.empresa.value = empresa ? empresa.nombre : '';
+        return;
+      }
+    }
     const input = form.elements[campo];
     if (!input) return;
     const valor = registro[campo];
@@ -911,6 +1138,29 @@ function poblarFormulario(entidad, registro) {
       input.value = valor === null || valor === undefined ? '' : String(valor);
     }
   });
+
+  // Las horas de las jornadas se guardan agrupadas, no como campos sueltos.
+  if (entidad === 'practicas') {
+    form.elements.mananaInicio.value = registro.jornadaManana?.inicio || '';
+    form.elements.mananaFin.value = registro.jornadaManana?.fin || '';
+    form.elements.tardeInicio.value = registro.jornadaTarde?.inicio || '';
+    form.elements.tardeFin.value = registro.jornadaTarde?.fin || '';
+    actualizarDuracionCalculada();
+  }
+}
+
+/** Actualiza el campo de solo lectura con la duración en semanas
+ *  calculada a partir de las fechas de inicio y finalización. */
+function actualizarDuracionCalculada() {
+  const inicio = document.getElementById('pra-fechaInicio').value;
+  const fin = document.getElementById('pra-fechaFin').value;
+  const campo = document.getElementById('pra-duracionSemanas');
+  if (!inicio || !fin || fin < inicio) {
+    campo.value = '';
+    return;
+  }
+  const semanas = calcularDuracionSemanas(inicio, fin);
+  campo.value = semanas === null ? '' : String(semanas);
 }
 
 /** Ajusta títulos, banner y botones cuando entra en modo edición. */
@@ -938,7 +1188,7 @@ function reiniciarFormulario(entidad) {
   document.getElementById(`banner-${SINGULAR[entidad]}`).classList.add('oculto');
   document.getElementById(`cancelar-${SINGULAR[entidad]}`).classList.add('oculto');
 
-  if (entidad === 'practicas') refrescarSelectsRelacion();
+  if (entidad === 'practicas') refrescarDatalistsRelacion();
 }
 
 /** Cancela la edición en curso (el registro no se modifica). */
@@ -975,7 +1225,7 @@ function manejarEnvio(entidad, evento) {
 
   reiniciarFormulario(entidad);
   renderTabla(entidad);
-  if (entidad !== 'practicas') refrescarSelectsRelacion();
+  if (entidad !== 'practicas') refrescarDatalistsRelacion();
 }
 
 /** Solicita la eliminación de un registro (con confirmación y validaciones). */
@@ -1012,7 +1262,7 @@ function solicitarEliminar(entidad, id) {
       eliminarRegistro(entidad, id);
       if (edicion[entidad] === id) reiniciarFormulario(entidad);
       renderTabla(entidad);
-      refrescarSelectsRelacion();
+      refrescarDatalistsRelacion();
       mostrarToast(MENSAJES[entidad].eliminado, 'exito');
     },
   });
@@ -1052,7 +1302,16 @@ function init() {
   configurarModulo('estudiantes');
   configurarModulo('empresas');
   configurarModulo('practicas');
-  refrescarSelectsRelacion();
+
+  // Duración en semanas calculada en vivo a partir de las fechas de la práctica.
+  document.getElementById('pra-fechaInicio').addEventListener('change', actualizarDuracionCalculada);
+  document.getElementById('pra-fechaFin').addEventListener('change', actualizarDuracionCalculada);
+
+  // Los inputs de relación adoptan el valor canónico del datalist al confirmarse.
+  document.getElementById('pra-estudiante').addEventListener('change', () => canonicalizarInputRelacion('pra-estudiante'));
+  document.getElementById('pra-empresa').addEventListener('change', () => canonicalizarInputRelacion('pra-empresa'));
+
+  refrescarDatalistsRelacion();
   renderTabla('estudiantes');
   renderTabla('empresas');
   renderTabla('practicas');

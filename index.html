@@ -109,18 +109,19 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label>EPS <span class="obligatorio">*</span><input list="eps" name="eps"></label>
-              <datalist id="eps" name="eps">
+              <label for="est-eps">EPS <span class="obligatorio">*</span></label>
+                <input type="text" id="est-eps" name="eps" list="datalist-eps" maxlength="60" placeholder="Entidad Promotora de Salud" autocomplete="off">
+                <datalist id="datalist-eps">
                 <option value="AIC EPS-I">Asociación Indígena del Cauca</option>
                 <option value="Aliansalud"></option>
                 <option value="Anas Wayuu">Anas Wayuu EPS-I</option>
                 <option value="Asmet Salud"></option>
-                <option value="Proteger">Cajacopi</option>
+                <option value="Proteger">Proteger (Cajacopi)</option>
                 <option value="Capital Salud">Capital Salud EPS-S</option>
                 <option value="Capresoca"></option>
                 <option value="Comfachocó">Caja de Compensación Familiar del Chocó</option>
                 <option value="ComfaOriente">Caja de Compensación Familiar del Oriente Colombiano</option>
-                <option value="Delagente">Comfenalco Valle</option>
+                <option value="Delagente">Comfenalco Valle Delagente</option>
                 <option value="Compensar"></option>
                 <option value="Coosalud"></option>
                 <option value="Dusakawi">Dusakawi EPS-I</option>
@@ -132,12 +133,12 @@
                 <option value="Mutualser"></option>
                 <option value="Nueva EPS"></option>
                 <option value="Pijaos Salud">Pijaos Salud EPS-I</option>
-                <option value="Salud Bolívar">Grupo Bolívar</option>
+                <option value="Salud Bolívar"></option>
                 <option value="Salud Total">Salud Total EPS-S</option>
-                <option value="Sanitas">Keralty</option>
+                <option value="Sanitas"></option>
                 <option value="Savia Salud"></option>
-                <option value="EPS SOS">Servicio Occidental de Salud</option>
-                <option value="SURA">Suramericana</option>
+                <option value="EPS SOS">Servicio Occidental de Salud (SOS)</option>
+                <option value="SURA"></option>
               </datalist>
               <small class="error-msg"></small>
             </div>
@@ -214,7 +215,7 @@
             </div>
             <div class="campo">
               <label for="emp-nit">NIT <span class="obligatorio">*</span></label>
-              <input type="text" id="emp-nit" name="nit" minlength="9" maxlength="10" placeholder="890.200.499-9">
+              <input type="text" id="emp-nit" name="nit" minlength="9" maxlength="14" placeholder="890.200.499-9">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -247,14 +248,13 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-jornada">Jornada <span class="obligatorio">*</label>
+              <label for="emp-jornada">Jornada <span class="obligatorio">*</span></label>
               <select id="emp-jornada" name="jornada">
                 <option value="">Seleccione…</option>
                 <option value="Diurna">Diurna</option>
                 <option value="Nocturna">Nocturna</option>
                 <option value="Mixta">Mixta</option>
                 <option value="Turnos">Turnos</option>
-                <option value="Flexible">Flexible</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -336,19 +336,15 @@
           <legend>Vinculación y contexto</legend>
           <div class="campos">
             <div class="campo">
-              <label for="pra-estudianteId">Estudiante <span class="obligatorio">*</span></label>
-              <select id="pra-estudianteId" name="estudianteId">
-                <option value="">Cargando estudiantes…</option>
-              </select>
+              <label>Estudiante <span class="obligatorio">*</span><input type="text" id="pra-estudiante" name="estudiante" list="datalist-estudiantes" maxlength="96" placeholder="Nombre del estudiante" autocomplete="off"></label>
               <small class="error-msg"></small>
             </div>
+            <datalist id="datalist-estudiantes"></datalist>
             <div class="campo">
-              <label for="pra-empresaId">Empresa <span class="obligatorio">*</span></label>
-              <select id="pra-empresaId" name="empresaId">
-                <option value="">Cargando empresas…</option>
-              </select>
+              <label>Empresa <span class="obligatorio">*</span><input type="text" id="pra-empresa" name="empresa" list="datalist-empresas" maxlength="48" placeholder="Nombre de la empresa" autocomplete="off"></label>
               <small class="error-msg"></small>
             </div>
+            <datalist id="datalist-empresas"></datalist>
             <div class="campo">
               <label for="pra-periodoAcademico">Periodo académico <span class="obligatorio">*</span></label>
               <input type="text" id="pra-periodoAcademico" name="periodoAcademico" minlength="4" maxlength="10" placeholder="Solo números">
@@ -402,7 +398,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>Fechas, jornada y dedicación</legend>
+          <legend>Fechas y dedicación</legend>
           <div class="campos">
             <div class="campo">
               <label for="pra-fechaInicio">Fecha de inicio <span class="obligatorio">*</span></label>
@@ -416,23 +412,7 @@
             </div>
             <div class="campo">
               <label for="pra-duracionSemanas">Duración (semanas)</label>
-              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" min="1" max="24" placeholder="1-24">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-jornada">Jornada <span class="obligatorio">*</span></label>
-              <select id="pra-jornada" name="jornada">
-                <option value="">Seleccione…</option>
-                <option value="Diurna">Diurna</option>
-                <option value="Nocturna">Nocturna</option>
-                <option value="Turnos">Turnos</option>
-                <option value="Flexible">Flexible</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-horario">Horario</label>
-              <input type="text" id="pra-horario" name="horario" maxlength="80" placeholder="Ej.: Lunes a viernes · 8:00 a. m. a 12:00 m.">
+              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" readonly placeholder="Calculada automáticamente">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -440,19 +420,64 @@
               <input type="number" id="pra-dedicacionHoras" name="dedicacionHoras" min="6" max="42" placeholder="6-42">
               <small class="error-msg"></small>
             </div>
-            <div class="campo campo-check">
-              <input type="checkbox" id="pra-remuneracion" name="remuneracion">
-              <label for="pra-remuneracion">Práctica remunerada</label>
+            <div class="campo">
+              <label for="pra-auxilioEconomico">Auxilio económico (mensual)</label>
+              <input type="text" id="pra-auxilioEconomico" name="auxilioEconomico" maxlength="12" inputmode="numeric" placeholder="Pesos colombianos">
+              <small class="error-msg"></small>
             </div>
           </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Días de trabajo</legend>
+          <div class="campo-grupo" id="grupo-dias-trabajo">
+            <div class="dias-semana">
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Lunes">Lunes</label>
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Martes">Martes</label>
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Miércoles">Miércoles</label>
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Jueves">Jueves</label>
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Viernes">Viernes</label>
+              <label class="dia-check"><input type="checkbox" name="diasTrabajo" value="Sábado">Sábado</label>
+            </div>
+            <small class="error-msg"></small>
+          </div>
+          <p class="nota-campo">Seleccione al menos un día de trabajo.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Jornada laboral</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-mananaInicio">Mañana · inicio</label>
+              <input type="time" id="pra-mananaInicio" name="mananaInicio" step="1800" min="06:00" max="08:00">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-mananaFin">Mañana · finalización</label>
+              <input type="time" id="pra-mananaFin" name="mananaFin" step="1800" min="10:00" max="12:00">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tardeInicio">Tarde · inicio</label>
+              <input type="time" id="pra-tardeInicio" name="tardeInicio" step="1800" min="12:00" max="14:00">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-tardeFin">Tarde · finalización</label>
+              <input type="time" id="pra-tardeFin" name="tardeFin" step="1800" min="17:00" max="19:00">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+          <p class="nota-campo">Configure al menos una jornada.</p>
         </fieldset>
 
         <fieldset>
           <legend>Seguridad social</legend>
           <div class="campos">
             <div class="campo">
-              <label for="pra-arl">ARL<span class="obligatorio">*</span><input list="pra-arl" name="arl"></label>
-              <datalist id="pra-arl" name="arl">
+              <label for="pra-arl">ARL <span class="obligatorio">*</span></label>
+                <input type="text" id="pra-arl" name="arl" list="datalist-arl" maxlength="60" placeholder="Administradora de Riesgos Laborales" autocomplete="off">
+                <datalist id="datalist-arl">
                 <option value="Colmena">Colmena Seguros</option>
                 <option value="Colpatria">AXA Colpatria</option>
                 <option value="Equidad">La Equidad Seguros</option>
@@ -461,8 +486,8 @@
                 <option value="Positiva">Positiva Compañía de Seguros</option>
                 <option value="ARL Alfa">Seguros Alfa</option>
                 <option value="Aurora">Seguros de Vida Aurora</option>
-                <option value="Seguros Bolívar">Grupo Bolívar</option>
-                <option value="ARL SURA">Suramericana</option>
+                <option value="Seguros Bolívar">Seguros Bolívar S.A.</option>
+                <option value="SURA">ARL SURA</option>
                 <option value="Colsanitas">Seguros Colsanitas</option>
               </datalist>
               <small class="error-msg"></small>
