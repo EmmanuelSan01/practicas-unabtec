@@ -528,11 +528,16 @@ button {
   vertical-align: middle;
 }
 
+.tabla tbody tr.fila-resumen {
+  cursor: pointer;
+}
+
 .tabla tbody tr.fila-resumen:hover {
   background: #f0f6fd;
 }
 
-.col-acciones {
+.tabla th.col-acciones,
+.tabla td.col-acciones {
   text-align: right;
   white-space: nowrap;
 }
@@ -546,15 +551,23 @@ button {
 
 /* ---------- Botones de fila ---------- */
 .btn-mini {
-  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 1px solid var(--borde);
   border-radius: 6px;
   background: #fff;
   color: var(--texto-suave);
-  font-size: 12.5px;
-  font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-mini svg {
+  display: block;
+  pointer-events: none;
 }
 
 .btn-mini:hover {

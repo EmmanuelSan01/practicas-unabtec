@@ -810,20 +810,33 @@ function actualizarAvisoPracticas() {
    8. Render de tablas y filas de detalle
    ------------------------------------------------------------ */
 
+const ICONO_EDITAR = `
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 20h9"/>
+    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+  </svg>`;
+
+const ICONO_ELIMINAR = `
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="3 6 5 6 21 6"/>
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    <line x1="10" y1="11" x2="10" y2="17"/>
+    <line x1="14" y1="11" x2="14" y2="17"/>
+  </svg>`;
+
 /** Botones de acción de una fila. */
 function botonesAccion(id) {
   return `
     <div class="acciones-fila">
-      <button type="button" class="btn-mini" data-accion="ver" data-id="${id}">Ver</button>
-      <button type="button" class="btn-mini btn-mini-editar" data-accion="editar" data-id="${id}">Editar</button>
-      <button type="button" class="btn-mini btn-mini-eliminar" data-accion="eliminar" data-id="${id}">Eliminar</button>
+      <button type="button" class="btn-mini btn-mini-editar" data-accion="editar" data-id="${id}" title="Editar" aria-label="Editar">${ICONO_EDITAR}</button>
+      <button type="button" class="btn-mini btn-mini-eliminar" data-accion="eliminar" data-id="${id}" title="Eliminar" aria-label="Eliminar">${ICONO_ELIMINAR}</button>
     </div>`;
 }
 
 /** Fila resumen de un estudiante. */
 function filaEstudiante(r) {
   return `
-    <tr class="fila-resumen" data-id="${r.id}">
+    <tr class="fila-resumen" data-id="${r.id}" title="Ver" aria-expanded="false">
       <td>${r.id}</td>
       <td>${esc(r.nombre)}</td>
       <td>${esc(r.tipoDocumento)} ${esc(r.numeroDocumento)}</td>
@@ -838,7 +851,7 @@ function filaEstudiante(r) {
 /** Fila resumen de una empresa. */
 function filaEmpresa(r) {
   return `
-    <tr class="fila-resumen" data-id="${r.id}">
+    <tr class="fila-resumen" data-id="${r.id}" title="Ver" aria-expanded="false">
       <td>${r.id}</td>
       <td>${esc(r.nombre)}</td>
       <td>${esc(r.nit)}</td>
@@ -857,7 +870,7 @@ function filaPractica(r) {
     ? `${formatearFecha(r.fechaInicio)} – ${formatearFecha(r.fechaFin)}`
     : '—';
   return `
-    <tr class="fila-resumen" data-id="${r.id}">
+    <tr class="fila-resumen" data-id="${r.id}" title="Ver" aria-expanded="false">
       <td>${r.id}</td>
       <td>${estudiante ? esc(estudiante.nombre) : '<em>No encontrado</em>'}</td>
       <td>${empresa ? esc(empresa.nombre) : '<em>No encontrado</em>'}</td>
@@ -1071,7 +1084,7 @@ function construirFilaDetalle(entidad, registro) {
 }
 
 /** Muestra u oculta la fila de detalle de un registro. */
-function alternarDetalle(entidad, id, boton) {
+function alternarDetalle(entidad, id) {
   const tbody = document.getElementById(`tbody-${entidad}`);
   const fila = tbody.querySelector(`tr.fila-resumen[data-id="${id}"]`);
   if (!fila) return;
@@ -1085,8 +1098,8 @@ function alternarDetalle(entidad, id, boton) {
   }
 
   const oculto = detalle.classList.toggle('oculto');
-  boton.textContent = oculto ? 'Ver' : 'Ocultar';
-  boton.setAttribute('aria-expanded', String(!oculto));
+  fila.title = oculto ? 'Ver' : 'Ocultar';
+  fila.setAttribute('aria-expanded', String(!oculto));
 }
 
 /* ------------------------------------------------------------
@@ -1283,11 +1296,16 @@ function configurarModulo(entidad) {
   // Delegación de acciones sobre la tabla (ver / editar / eliminar).
   document.getElementById(`tbody-${entidad}`).addEventListener('click', (evento) => {
     const boton = evento.target.closest('button[data-accion]');
-    if (!boton) return;
-    const id = Number(boton.dataset.id);
-    if (boton.dataset.accion === 'ver') alternarDetalle(entidad, id, boton);
-    if (boton.dataset.accion === 'editar') iniciarEdicion(entidad, id);
-    if (boton.dataset.accion === 'eliminar') solicitarEliminar(entidad, id);
+    if (boton) {
+      const id = Number(boton.dataset.id);
+      if (boton.dataset.accion === 'editar') iniciarEdicion(entidad, id);
+      if (boton.dataset.accion === 'eliminar') solicitarEliminar(entidad, id);
+      return;
+    }
+    const fila = evento.target.closest('tr.fila-resumen');
+    if (fila) {
+      alternarDetalle(entidad, Number(fila.dataset.id));
+    }
   });
 }
 
