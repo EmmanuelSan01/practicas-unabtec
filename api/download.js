@@ -50,9 +50,33 @@ async function cargarCache() {
   }
 }
 
-/** Guarda la caché en disco. */
+/** Cola para serializar actualizaciones de la caché en este proceso. */
+let colaCache = Promise.resolve();
+
+/** Guarda la caché en disco de forma atómica (archivo temporal + rename). */
 async function guardarCache(cache) {
-  await fs.writeFile(RUTA_CACHE, JSON.stringify(cache, null, 2));
+  const rutaTmp = `${RUTA_CACHE}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  try {
+    await fs.writeFile(rutaTmp, JSON.stringify(cache, null, 2));
+    await fs.rename(rutaTmp, RUTA_CACHE);
+  } catch (error) {
+    await fs.unlink(rutaTmp).catch(() => {});
+    throw error;
+  }
+}
+
+/**
+ * Serializa lectura, fusión y escritura atómica de la caché para evitar
+ * pérdida de actualizaciones entre solicitudes concurrentes.
+ */
+function actualizarCache(mutador) {
+  const tarea = colaCache.then(async () => {
+    const cache = await cargarCache();
+    await mutador(cache);
+    await guardarCache(cache);
+  });
+  colaCache = tarea.catch(() => {});
+  return tarea;
 }
 
 /** Guarda un volcado de diagnóstico en debug/ para analizarlo fuera de línea. */
@@ -461,9 +485,15 @@ export async function GET(request) {
       throw new Error(`SuiteVE no devolvió el documento '${codigo}'. Se guardó evidencia en debug/ para revisar la respuesta real.`);
     }
 
-    // Registra attId, nombre y sesión para el resto del día.
-    cache[codigo] = { attId: busqueda.attId, fecha: hoy, nombre: busqueda.nombreArchivo || null, jsession: jsessionId };
-    await guardarCache(cache);
+    // Registra attId, nombre y sesión para el resto del día (lectura-fusión-escritura serializada).
+    await actualizarCache((cacheActual) => {
+      cacheActual[codigo] = {
+        attId: busqueda.attId,
+        fecha: hoy,
+        nombre: busqueda.nombreArchivo || null,
+        jsession: jsessionId,
+      };
+    });
 
     return responderArchivo(codigo, archivo, busqueda.nombreArchivo || null);
   } catch (error) {

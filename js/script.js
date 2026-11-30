@@ -1145,6 +1145,9 @@ function iconoExtension(extension) {
     </svg>`;
 }
 
+/** Indica si hay un lote de descargas de documentos en curso. */
+let descargaDocumentosEnCurso = false;
+
 /** Abre el modal de generación de documentos para una práctica registrada. */
 function abrirModalDocumentos(entidad, id) {
   if (entidad !== 'practicas') return;
@@ -1200,6 +1203,11 @@ function actualizarEstadoModalDocumentos() {
   checkTodos.indeterminate = seleccionadas > 0 && seleccionadas < casillas.length;
 
   const boton = document.getElementById('modal-documentos-descargar');
+  if (descargaDocumentosEnCurso) {
+    boton.disabled = true;
+    boton.textContent = 'Descargando…';
+    return;
+  }
   boton.disabled = seleccionadas === 0;
   boton.textContent = seleccionadas === 0 ? 'Descargar' : `Descargar (${seleccionadas})`;
 }
@@ -1250,28 +1258,31 @@ async function descargarDocumento(codigo) {
 
 /** Descarga, uno por uno, los documentos seleccionados en el modal. */
 async function descargarDocumentosSeleccionados() {
+  if (descargaDocumentosEnCurso) return;
   const codigos = codigosSeleccionados();
   if (!codigos.length) return;
 
-  const boton = document.getElementById('modal-documentos-descargar');
-  boton.disabled = true;
-  boton.textContent = 'Descargando…';
+  descargaDocumentosEnCurso = true;
+  actualizarEstadoModalDocumentos();
 
   let descargados = 0;
   const fallidos = [];
   let falloDeConexion = false;
 
-  for (const codigo of codigos) {
-    try {
-      await descargarDocumento(codigo);
-      descargados += 1;
-    } catch (error) {
-      if (error.esConexion) falloDeConexion = true;
-      fallidos.push(`${codigo}: ${error.message}`);
+  try {
+    for (const codigo of codigos) {
+      try {
+        await descargarDocumento(codigo);
+        descargados += 1;
+      } catch (error) {
+        if (error.esConexion) falloDeConexion = true;
+        fallidos.push(`${codigo}: ${error.message}`);
+      }
     }
+  } finally {
+    descargaDocumentosEnCurso = false;
+    actualizarEstadoModalDocumentos();
   }
-
-  actualizarEstadoModalDocumentos();
 
   if (descargados > 0) mostrarToast(`${descargados} documento(s) descargado(s) correctamente.`, 'exito');
   if (fallidos.length > 0) {
