@@ -2,13 +2,13 @@
 
 Prototipo de la aplicación de gestión de prácticas académicas (Facultad de Estudios Técnicos y Tecnológicos). Dos piezas independientes:
 
-- **Frontend SPA estático**: `index.html` + `css/styles.css` + `js/script.js`. HTML/CSS/JS vanilla, sin frameworks ni build; persistencia exclusivamente en `localStorage` (clave `gestionPracticasFETT`). El frontend no consume el servidor ni servicios externos (restricción del proyecto).
+- **Frontend SPA estático**: `index.html` + `css/styles.css` + `js/script.js`. HTML/CSS/JS vanilla, sin frameworks ni build; la persistencia de datos es exclusivamente en `localStorage` (clave `gestionPracticasFETT`). La única llamada al servidor es la descarga de documentos (`GET /api/download`).
 - **Servidor local Node** (WIP, para descargar formatos institucionales desde SuiteVE): `server.local.js` + `api/download.js`.
 
 ## Comandos
 
 - Frontend: abrir `index.html` directamente en el navegador (funciona por `file://`; el script usa `defer` y NO módulos ES precisamente por eso).
-- Servidor: `pnpm dev` → http://localhost:3000 (estáticos + endpoint `/api/download`). `pnpm start` hoy es un no-op: `api/download.js` solo exporta `descargarDocumentoSuiteVE(...)`, no la invoca.
+- Servidor: `pnpm dev` → http://localhost:3000 (estáticos + endpoint `/api/download`). `pnpm start` sigue siendo un no-op: `api/download.js` solo define el manejador `GET`, sin efectos al importarlo.
 - No existe lint, test ni build.
 - **En este entorno WSL no hay `node` ni `pnpm`** (aunque el repo los use): el servidor solo se puede ejecutar desde Windows, y el JS no se puede verificar con `node --check`. Revisa el código manualmente y prueba en el navegador.
 - `"type": "module"` en `package.json` aplica solo a los archivos de Node; el `<script>` del navegador NO debe convertirse a módulo (rompería `file://`).
@@ -17,6 +17,9 @@ Prototipo de la aplicación de gestión de prácticas académicas (Facultad de E
 
 - El repo vive en un montaje de Windows (`/mnt/c/...`); los archivos están en CRLF y git no tiene configurado `autocrlf`, así que `git diff` suele mostrar archivos completos por puros finales de línea. Antes de asumir cambios semánticos, compruébalo; prefiere ediciones puntuales sobre reescrituras completas.
 - `.env` (ignorado por git) define `URLACCESOTOKEN` y `URLSEARCH` para SuiteVE. Nunca imprimas sus valores ni los confirmes en git.
+- `cache-attids.json` (raíz, ignorado por git) es la caché diaria del servidor: guarda `attId`, nombre del archivo y la cookie `jsession` de la sesión que hizo la búsqueda, para descargar el resto del día sin repetir sesión ni búsqueda. Si la sesión caduca o SuiteVE responde HTML, `respuestaEsDocumento` (valida los bytes, no el Content-Type: SuiteVE etiqueta descargas reales como text/html) desencadena el proceso completo automáticamente; nunca entrega una página HTML como si fuera el documento.
+- La URL canónica de descarga de SuiteVE es `<base>/base/attachment?soa=1&attId=<attId>`, deducida de `URLSEARCH` (misma carpeta de servicios `/base/`). Está definida en la función `xComment_ViewFile` de `/suiteve/client/Comment.js` — un JS estático y público del propio SuiteVE, consúltalo ante cualquier duda sobre cómo el cliente invoca sus servicios. El patrón original `URLSEARCH + attId` era incorrecto (apuntaba al buscador con un identificador de contexto `hxr`).
+- `debug/` (ignorada por git) recibe volcados automáticos: `<código>-descarga-fallida.txt`, `<código>-resultados-busqueda.html` y, una sola vez por arranque, `suiteve-login.html` (la página de acceso de SuiteVE con sus marcos). Léelos antes de teorizar sobre el comportamiento de SuiteVE.
 
 ## Reglas de colaboración
 
@@ -34,6 +37,7 @@ Prototipo de la aplicación de gestión de prácticas académicas (Facultad de E
 - Convención de marcado del usuario para los datalists: el input va DENTRO del `<label>` y sin `for` (EPS, ARL, estudiante, empresa). Consérvala en campos similares nuevos.
 - Los registros antiguos de localStorage pueden no tener campos nuevos: el render debe tolerar claves ausentes (`formatearCampo` devuelve «—»).
 - Mantén sincronizados los asteriscos de obligatorio del HTML (`.obligatorio`) con `requerido: true` en `REGLAS` (ya llegaron a desincronizarse).
+- «Generar documentos» (solo filas de práctica): botón de icono → modal con el catálogo `DOCUMENTOS` (espejo de la sección 1 de `analisis-campos.md`, incluidas las extensiones) → `GET /api/download?codigo=…` → guardado vía blob. Al añadir o cambiar un documento, actualiza la tabla en `analisis-campos.md` y el catálogo `DOCUMENTOS` (y su ícono en `iconoExtension` si la extensión es nueva).
 
 ## Fuente de verdad de los campos
 

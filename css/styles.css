@@ -583,6 +583,15 @@ button {
   background: var(--primario-claro);
 }
 
+.btn-mini-documentos {
+  color: var(--primario);
+  border-color: #b9cde6;
+}
+
+.btn-mini-documentos:hover {
+  background: var(--primario-claro);
+}
+
 .btn-mini-eliminar {
   color: var(--peligro);
   border-color: #eccaca;
@@ -761,6 +770,112 @@ button {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 20px;
+}
+
+/* ---------- Modal de generación de documentos ---------- */
+.modal-documentos {
+  max-width: 560px;
+}
+
+.modal-subtitulo {
+  margin: 0 0 14px;
+  color: var(--texto-suave);
+  font-size: 13.5px;
+}
+
+.documentos-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--borde-suave);
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.documentos-seleccionar-todos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.documentos-seleccionar-todos input,
+.documento-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primario);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.lista-documentos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.documento-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background-color: #fbfdff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.documento-item:hover {
+  border-color: #9db2c9;
+  background-color: #fff;
+}
+
+.documento-item:has(input:checked) {
+  border-color: var(--primario);
+  background-color: var(--primario-claro);
+}
+
+.documento-icono {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.documento-icono svg {
+  display: block;
+}
+
+.documento-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.documento-codigo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primario-oscuro);
+  letter-spacing: 0.03em;
+}
+
+.documento-nombre {
+  font-size: 13.5px;
+  color: var(--texto);
+}
+
+/* ---------- Botones deshabilitados ---------- */
+.btn-primario:disabled,
+.btn-secundario:disabled {
+  background: #9db2c9;
+  border-color: #9db2c9;
+  color: #fff;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 /* ---------- Responsivo ---------- */

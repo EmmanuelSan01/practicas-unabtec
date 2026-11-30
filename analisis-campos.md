@@ -6,13 +6,13 @@ Documento de soporte del prototipo **Gestión de Prácticas Académicas** (Facul
 
 Campos identificados en los cinco documentos institucionales registrados en `labels.md`:
 
-| Código | Documento |
-| --- | --- |
-| GDO02-02-FO-37 | Carta de presentación de practicantes de la modalidad Dual |
-| GRI03-01-FO-02 | Acta de Inicio de Práctica Profesional |
-| GRI03-01-FO-22 | Supervisión de condiciones iniciales de seguridad y salud en la práctica — Dual |
-| GDO02-02-FO-29 | Plan de Formación en la Organización |
-| GDO02-02-FO-24 | Informe de Seguimiento fase práctica |
+| Código | Documento | Extensión |
+| --- | --- | --- |
+| GDO02-02-FO-37 | Carta de presentación de practicantes de la modalidad Dual | .docx |
+| GRI03-01-FO-02 | Acta de Inicio de Práctica Profesional | .docx |
+| GRI03-01-FO-22 | Supervisión de condiciones iniciales de seguridad y salud en la práctica — Dual | .docx |
+| GDO02-02-FO-29 | Plan de Formación en la Organización | .xlsx |
+| GDO02-02-FO-24 | Informe de Seguimiento fase práctica | .xlsx |
 
 La clasificación por documento no es relevante para el prototipo; los campos se consolidaron y redistribuyeron entre las tres entidades gestionadas.
 

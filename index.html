@@ -631,6 +631,24 @@
     </div>
   </div>
 
+  <div class="modal-fondo oculto" id="modal-documentos-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-documentos-titulo">
+    <div class="modal modal-documentos">
+      <h3 id="modal-documentos-titulo">Generar documentos</h3>
+      <p class="modal-subtitulo" id="modal-documentos-subtitulo"></p>
+      <div class="documentos-toolbar">
+        <label class="documentos-seleccionar-todos">
+          <input type="checkbox" id="check-todos-documentos">
+          <span>Seleccionar todos</span>
+        </label>
+      </div>
+      <div class="lista-documentos" id="lista-documentos"></div>
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" id="modal-documentos-cancelar">Cerrar</button>
+        <button type="button" class="btn-primario" id="modal-documentos-descargar" disabled>Descargar</button>
+      </div>
+    </div>
+  </div>
+
   <noscript>
     <p class="aviso">Esta aplicación requiere JavaScript para funcionar.</p>
   </noscript>

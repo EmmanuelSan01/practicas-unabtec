@@ -824,11 +824,25 @@ const ICONO_ELIMINAR = `
     <line x1="14" y1="11" x2="14" y2="17"/>
   </svg>`;
 
-/** Botones de acción de una fila. */
-function botonesAccion(id) {
+const ICONO_DOCUMENTOS = `
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+    <line x1="16" y1="13" x2="8" y2="13"/>
+    <line x1="16" y1="17" x2="8" y2="17"/>
+    <polyline points="10 9 9 9 8 9"/>
+  </svg>`;
+
+/** Botones de acción de una fila. El botón de documentos solo existe en prácticas. */
+function botonesAccion(id, entidad) {
+  const botonDocumentos =
+    entidad === 'practicas'
+      ? `<button type="button" class="btn-mini btn-mini-documentos" data-accion="documentos" data-id="${id}" title="Generar documentos" aria-label="Generar documentos">${ICONO_DOCUMENTOS}</button>`
+      : '';
   return `
     <div class="acciones-fila">
       <button type="button" class="btn-mini btn-mini-editar" data-accion="editar" data-id="${id}" title="Editar" aria-label="Editar">${ICONO_EDITAR}</button>
+      ${botonDocumentos}
       <button type="button" class="btn-mini btn-mini-eliminar" data-accion="eliminar" data-id="${id}" title="Eliminar" aria-label="Eliminar">${ICONO_ELIMINAR}</button>
     </div>`;
 }
@@ -844,7 +858,7 @@ function filaEstudiante(r) {
       <td>${r.semestre ?? '—'}</td>
       <td>${esc(r.telefono) || '—'}</td>
       <td>${esc(r.correo) || '—'}</td>
-      <td class="col-acciones">${botonesAccion(r.id)}</td>
+      <td class="col-acciones">${botonesAccion(r.id, 'estudiantes')}</td>
     </tr>`;
 }
 
@@ -858,7 +872,7 @@ function filaEmpresa(r) {
       <td>${esc(r.sectorEconomico) || '—'}</td>
       <td>${esc(r.direccion)}</td>
       <td>${esc(r.representanteLegalNombre) || '—'}</td>
-      <td class="col-acciones">${botonesAccion(r.id)}</td>
+      <td class="col-acciones">${botonesAccion(r.id, 'empresas')}</td>
     </tr>`;
 }
 
@@ -879,7 +893,7 @@ function filaPractica(r) {
       <td>${esc(r.areaDesarrollo) || '—'}</td>
       <td>${fechas}</td>
       <td>${esc(r.tutorEmpresarialNombre) || '—'}</td>
-      <td class="col-acciones">${botonesAccion(r.id)}</td>
+      <td class="col-acciones">${botonesAccion(r.id, 'practicas')}</td>
     </tr>`;
 }
 
@@ -1103,6 +1117,202 @@ function alternarDetalle(entidad, id) {
 }
 
 /* ------------------------------------------------------------
+   8b. Generación y descarga de documentos (prácticas)
+   ------------------------------------------------------------ */
+
+/** Documentos disponibles, según la sección 1 de analisis-campos.md. */
+const DOCUMENTOS = [
+  { codigo: 'GDO02-02-FO-37', nombre: 'Carta de presentación de practicantes de la modalidad Dual', extension: 'docx' },
+  { codigo: 'GRI03-01-FO-02', nombre: 'Acta de Inicio de Práctica Profesional', extension: 'docx' },
+  { codigo: 'GRI03-01-FO-22', nombre: 'Supervisión de condiciones iniciales de seguridad y salud en la práctica — Dual', extension: 'docx' },
+  { codigo: 'GDO02-02-FO-29', nombre: 'Plan de Formación en la Organización', extension: 'xlsx' },
+  { codigo: 'GDO02-02-FO-24', nombre: 'Informe de Seguimiento fase práctica', extension: 'xlsx' },
+];
+
+/** Ícono representativo del documento según su extensión de archivo. */
+function iconoExtension(extension) {
+  const estilos = {
+    docx: { color: '#2b579a', etiqueta: 'DOC' },
+    xlsx: { color: '#217346', etiqueta: 'XLS' },
+    pdf: { color: '#c62f2f', etiqueta: 'PDF' },
+  };
+  const estilo = estilos[String(extension).toLowerCase()] || { color: '#5b6b7d', etiqueta: 'DOC' };
+  return `
+    <svg width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">
+      <path d="M3 1h13l7 7v21a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="${estilo.color}"/>
+      <path d="M16 1v6a1 1 0 0 0 1 1h6z" fill="rgba(255,255,255,0.45)"/>
+      <text x="13" y="24" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="8" font-weight="700" fill="#ffffff">${estilo.etiqueta}</text>
+    </svg>`;
+}
+
+/** Abre el modal de generación de documentos para una práctica registrada. */
+function abrirModalDocumentos(entidad, id) {
+  if (entidad !== 'practicas') return;
+  const registro = buscarPorId('practicas', id);
+  if (!registro) return;
+
+  document.getElementById('modal-documentos-subtitulo').textContent =
+    `Documentos de la práctica ${descripcionRegistro('practicas', registro)}`;
+
+  renderizarListaDocumentos();
+  document.getElementById('modal-documentos-fondo').classList.remove('oculto');
+  document.getElementById('check-todos-documentos').focus();
+}
+
+/** Cierra el modal de generación de documentos. */
+function cerrarModalDocumentos() {
+  document.getElementById('modal-documentos-fondo').classList.add('oculto');
+}
+
+/** Construye la lista de documentos disponibles con su selección individual. */
+function renderizarListaDocumentos() {
+  const contenedor = document.getElementById('lista-documentos');
+  contenedor.innerHTML = DOCUMENTOS.map((documento) => `
+    <label class="documento-item">
+      <input type="checkbox" class="documento-check" data-codigo="${documento.codigo}">
+      <span class="documento-icono">${iconoExtension(documento.extension)}</span>
+      <span class="documento-info">
+        <span class="documento-codigo">${documento.codigo} · .${documento.extension}</span>
+        <span class="documento-nombre">${esc(documento.nombre)}</span>
+      </span>
+    </label>`).join('');
+
+  const checkTodos = document.getElementById('check-todos-documentos');
+  checkTodos.checked = false;
+  checkTodos.indeterminate = false;
+  actualizarEstadoModalDocumentos();
+}
+
+/** Códigos de los documentos marcados en el modal. */
+function codigosSeleccionados() {
+  return Array.from(document.querySelectorAll('#lista-documentos .documento-check'))
+    .filter((casilla) => casilla.checked)
+    .map((casilla) => casilla.dataset.codigo);
+}
+
+/** Sincroniza «Seleccionar todos» y el botón de descarga con la selección actual. */
+function actualizarEstadoModalDocumentos() {
+  const casillas = Array.from(document.querySelectorAll('#lista-documentos .documento-check'));
+  const seleccionadas = casillas.filter((casilla) => casilla.checked).length;
+
+  const checkTodos = document.getElementById('check-todos-documentos');
+  checkTodos.checked = casillas.length > 0 && seleccionadas === casillas.length;
+  checkTodos.indeterminate = seleccionadas > 0 && seleccionadas < casillas.length;
+
+  const boton = document.getElementById('modal-documentos-descargar');
+  boton.disabled = seleccionadas === 0;
+  boton.textContent = seleccionadas === 0 ? 'Descargar' : `Descargar (${seleccionadas})`;
+}
+
+/** Descarga y guarda en el equipo un documento por su código, vía el servidor local. */
+async function descargarDocumento(codigo) {
+  let respuesta;
+  try {
+    respuesta = await fetch(`/api/download?codigo=${encodeURIComponent(codigo)}`);
+  } catch {
+    const error = new Error('sin conexión con el servidor local');
+    error.esConexion = true;
+    throw error;
+  }
+
+  if (!respuesta.ok) {
+    let detalle = `HTTP ${respuesta.status}`;
+    try {
+      const cuerpo = await respuesta.json();
+      if (cuerpo && cuerpo.error) detalle = cuerpo.error;
+    } catch {
+      // La respuesta no trajo JSON: se conserva el detalle HTTP.
+    }
+    throw new Error(detalle);
+  }
+
+  const blob = await respuesta.blob();
+  let nombre = codigo;
+  const disposition = respuesta.headers.get('content-disposition') || '';
+  const coincidencia = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+  if (coincidencia) {
+    try {
+      nombre = decodeURIComponent(coincidencia[1]);
+    } catch {
+      nombre = coincidencia[1];
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Descarga, uno por uno, los documentos seleccionados en el modal. */
+async function descargarDocumentosSeleccionados() {
+  const codigos = codigosSeleccionados();
+  if (!codigos.length) return;
+
+  const boton = document.getElementById('modal-documentos-descargar');
+  boton.disabled = true;
+  boton.textContent = 'Descargando…';
+
+  let descargados = 0;
+  const fallidos = [];
+  let falloDeConexion = false;
+
+  for (const codigo of codigos) {
+    try {
+      await descargarDocumento(codigo);
+      descargados += 1;
+    } catch (error) {
+      if (error.esConexion) falloDeConexion = true;
+      fallidos.push(`${codigo}: ${error.message}`);
+    }
+  }
+
+  actualizarEstadoModalDocumentos();
+
+  if (descargados > 0) mostrarToast(`${descargados} documento(s) descargado(s) correctamente.`, 'exito');
+  if (fallidos.length > 0) {
+    mostrarToast(`No se pudieron descargar: ${fallidos.join(' · ')}`, 'error');
+    if (falloDeConexion && descargados === 0) {
+      mostrarToast('Ejecute el servidor local (pnpm dev) y abra la aplicación en http://localhost:3000.', 'info');
+    }
+  }
+}
+
+/** Cableado de eventos del modal de generación de documentos. */
+function configurarModalDocumentos() {
+  document.getElementById('modal-documentos-cancelar').addEventListener('click', cerrarModalDocumentos);
+  document.getElementById('modal-documentos-descargar').addEventListener('click', descargarDocumentosSeleccionados);
+
+  document.getElementById('modal-documentos-fondo').addEventListener('click', (evento) => {
+    if (evento.target === document.getElementById('modal-documentos-fondo')) cerrarModalDocumentos();
+  });
+
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape' && !document.getElementById('modal-documentos-fondo').classList.contains('oculto')) {
+      cerrarModalDocumentos();
+    }
+  });
+
+  // Selección individual: al hacer clic sobre un documento se marca o desmarca.
+  document.getElementById('lista-documentos').addEventListener('change', (evento) => {
+    if (evento.target.classList.contains('documento-check')) actualizarEstadoModalDocumentos();
+  });
+
+  // Selección de todos los documentos disponibles.
+  document.getElementById('check-todos-documentos').addEventListener('change', (evento) => {
+    const marcado = evento.target.checked;
+    document.querySelectorAll('#lista-documentos .documento-check').forEach((casilla) => {
+      casilla.checked = marcado;
+    });
+    actualizarEstadoModalDocumentos();
+  });
+}
+
+/* ------------------------------------------------------------
    9. Operaciones CRUD y flujo de edición / eliminación
    ------------------------------------------------------------ */
 
@@ -1293,12 +1503,13 @@ function configurarModulo(entidad) {
 
   configurarLimpiezaDeErrores(entidad);
 
-  // Delegación de acciones sobre la tabla (ver / editar / eliminar).
+  // Delegación de acciones sobre la tabla (ver / editar / eliminar / documentos).
   document.getElementById(`tbody-${entidad}`).addEventListener('click', (evento) => {
     const boton = evento.target.closest('button[data-accion]');
     if (boton) {
       const id = Number(boton.dataset.id);
       if (boton.dataset.accion === 'editar') iniciarEdicion(entidad, id);
+      if (boton.dataset.accion === 'documentos') abrirModalDocumentos(entidad, id);
       if (boton.dataset.accion === 'eliminar') solicitarEliminar(entidad, id);
       return;
     }
@@ -1317,6 +1528,7 @@ function init() {
   cargarDatos();
   configurarPestanas();
   configurarModal();
+  configurarModalDocumentos();
   configurarModulo('estudiantes');
   configurarModulo('empresas');
   configurarModulo('practicas');

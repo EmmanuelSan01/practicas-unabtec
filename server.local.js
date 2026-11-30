@@ -51,8 +51,13 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // Caso B: Exportación nombrada diferente (ej. export function handler)
-    const fallbackHandler = apiModule.handler || Object.values(apiModule).find(fn => typeof fn === 'function');
+    // Caso B: Exportación nombrada diferente (ej. export function handler).
+    // Solo aplica si el módulo no exporta manejadores por método HTTP,
+    // para no invocar por error un manejador de otro método.
+    const exportaMetodos = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].some((metodo) => typeof apiModule[metodo] === 'function');
+    const fallbackHandler = exportaMetodos
+      ? null
+      : apiModule.handler || Object.values(apiModule).find(fn => typeof fn === 'function');
     if (fallbackHandler) {
       req.query = Object.fromEntries(url.searchParams);
       res.status = (code) => { res.statusCode = code; return res; };
