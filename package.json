@@ -5,7 +5,7 @@
   "main": "api/download.js",
   "scripts": {
     "start": "node api/download.js",
-    "dev": "node --watch server.local.js",
+    "dev": "node --watch --env-file=.env server.local.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

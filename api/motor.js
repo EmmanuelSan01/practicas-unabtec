@@ -7,6 +7,17 @@ function escaparXml(texto) {
   return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** Contenido de texto decodificado de un nodo <w:t>. */
+function decodificarTexto(nodo) {
+  const crudo = (nodo.match(/^<w:t[^>]*>([\s\S]*)<\/w:t>$/) || [])[1] || '';
+  return crudo
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
 /** Atributos de un nodo <w:t>, garantizando xml:space="preserve". */
 function atributosDeTexto(nodo) {
   const attrs = (nodo.match(/^<w:t([^>]*)>/) || [])[1] || '';
@@ -28,6 +39,12 @@ function aplicarTransformacion(crudo, transformacion, ruta) {
     case 'fecha': {
       const coincide = String(crudo).match(/^(\d{4})-(\d{2})-(\d{2})/);
       return coincide ? `${coincide[3]}/${coincide[2]}/${coincide[1]}` : String(crudo);
+    }
+    case 'fechaLarga': {
+      const coincide = String(crudo).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!coincide) return String(crudo);
+      const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      return `${Number(coincide[3])} de ${meses[Number(coincide[2]) - 1] || coincide[2]} de ${coincide[1]}`;
     }
     case 'pesos': {
       const numero = Number(crudo);
@@ -92,19 +109,50 @@ function escribirLinea(fragmento, valor) {
   const nodos = fragmento.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g) || [];
   for (let i = nodos.length - 1; i >= 0; i -= 1) {
     const nodo = nodos[i];
-    const crudo = (nodo.match(/^<w:t[^>]*>([\s\S]*)<\/w:t>$/) || [])[1] || '';
-    const decodificado = crudo
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/&amp;/g, '&');
+    const decodificado = decodificarTexto(nodo);
     if (/[_·•\-–—]{3,}\s*$/.test(decodificado)) {
       const sinLinea = escaparXml(decodificado.replace(/[_·•\-–—]{3,}\s*$/, ''));
       return fragmento.replace(nodo, () => `<w:t${atributosDeTexto(nodo)}>${sinLinea}${valor}</w:t>`);
     }
   }
   return fragmento.replace(/<\/w:p>$/, () => `<w:r><w:t xml:space="preserve">${valor}</w:t></w:r></w:p>`);
+}
+
+/** Reemplaza un marcador de relleno (que puede partirse en varios <w:t>)
+ *  conservando el resto de la frase. */
+function escribirMarcador(fragmento, patron, valor) {
+  if (!patron) {
+    console.warn('[motor] El párrafo no tiene el marcador indicado; no se escribe.');
+    return fragmento;
+  }
+  const nodos = fragmento.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g) || [];
+  const textos = nodos.map((nodo) => decodificarTexto(nodo));
+  const inicioGlobal = textos.join('').indexOf(patron);
+  if (inicioGlobal === -1) return fragmento;
+  const finGlobal = inicioGlobal + patron.length;
+
+  let salida = fragmento;
+  let offset = 0;
+  let escrito = false;
+  for (let i = 0; i < nodos.length && finGlobal > offset; i += 1) {
+    const nodoIni = offset;
+    const nodoFin = nodoIni + textos[i].length;
+    if (nodoFin <= inicioGlobal) {
+      offset = nodoFin;
+      continue;
+    }
+    const dentroFin = Math.min(finGlobal, nodoFin) - nodoIni;
+    let contenido;
+    if (!escrito && inicioGlobal >= nodoIni && inicioGlobal < nodoFin) {
+      contenido = escaparXml(textos[i].slice(0, inicioGlobal - nodoIni)) + valor + escaparXml(textos[i].slice(dentroFin));
+      escrito = true;
+    } else {
+      contenido = escaparXml(textos[i].slice(dentroFin));
+    }
+    salida = salida.replace(nodos[i], () => `<w:t${atributosDeTexto(nodos[i])}>${contenido}</w:t>`);
+    offset = nodoFin;
+  }
+  return salida;
 }
 
 /** Escribe en un párrafo de pura línea (____), limpiando todos los <w:t>. */
@@ -121,27 +169,45 @@ function escribirRaya(fragmento, valor) {
   return salida;
 }
 
-/** Diligencia un .docx según las escrituras agrupadas por id (archivo:indice). */
+/** Descompone un objetivo docx: "archivo:indice" o "archivo:indice#marcador". */
+function parsearObjetivoDocx(objetivo) {
+  const coincide = objetivo.match(/^([A-Za-z0-9_-]+):(\d+)(?:#(\d+))?$/);
+  if (!coincide) return null;
+  return { nombre: coincide[1], indice: Number(coincide[2]), numero: Number(coincide[3] || 1) };
+}
+
+/** Escribe un valor en un párrafo según su clasificación y número de marcador. */
+function escribirEnBloque(fragmento, bloque, numero, valor) {
+  const escapado = escaparXml(valor);
+  if (bloque.clasificacion === 'marcador') {
+    return escribirMarcador(fragmento, (bloque.marcadores || [])[numero - 1], escapado);
+  }
+  if (bloque.clasificacion === 'linea') return escribirLinea(fragmento, escapado);
+  if (bloque.clasificacion === 'raya') return escribirRaya(fragmento, escapado);
+  return escribirEnParrafo(fragmento, escapado);
+}
+
+/** Diligencia un .docx según las escrituras agrupadas por id (archivo:indice#n). */
 function diligenciarDocx(buffer, escrituras) {
   const archivosZip = unzipSync(new Uint8Array(buffer));
 
   const porArchivo = new Map();
   for (const { entrada, valor } of escrituras) {
-    const separador = entrada.objetivo.lastIndexOf(':');
-    if (separador === -1) {
+    const objetivo = parsearObjetivoDocx(entrada.objetivo);
+    if (!objetivo) {
       console.warn(`[motor] Objetivo docx no reconocido: '${entrada.objetivo}'.`);
       continue;
     }
-    const nombre = entrada.objetivo.slice(0, separador);
-    const indice = Number(entrada.objetivo.slice(separador + 1));
-    if (!porArchivo.has(nombre)) porArchivo.set(nombre, []);
-    porArchivo.get(nombre).push({ indice, valor });
+    if (!porArchivo.has(objetivo.nombre)) porArchivo.set(objetivo.nombre, new Map());
+    const porIndice = porArchivo.get(objetivo.nombre);
+    if (!porIndice.has(objetivo.indice)) porIndice.set(objetivo.indice, []);
+    porIndice.get(objetivo.indice).push({ numero: objetivo.numero, valor });
   }
 
   const rutaPorNombre = new Map(rutasDocx(archivosZip).map((r) => [r.nombre, r.ruta]));
   let escritos = 0;
 
-  for (const [nombre, items] of porArchivo) {
+  for (const [nombre, porIndice] of porArchivo) {
     const ruta = rutaPorNombre.get(nombre);
     if (!ruta) {
       console.warn(`[motor] El mapa referencia '${nombre}' pero la plantilla no lo tiene.`);
@@ -151,23 +217,22 @@ function diligenciarDocx(buffer, escrituras) {
     let xml = strFromU8(archivosZip[ruta]);
     const bloques = enumerarParrafos(xml);
 
-    // De último a primero para no mover los offsets de los anteriores.
-    const ordenados = [...items].sort((a, b) => b.indice - a.indice);
-    for (const item of ordenados) {
-      const bloque = bloques[item.indice];
+    // De último a primero para no mover los offsets de los anteriores; todas
+    // las escrituras de un mismo párrafo se aplican antes de reinsertarlo.
+    const indices = [...porIndice.keys()].sort((a, b) => b - a);
+    for (const indice of indices) {
+      const bloque = bloques[indice];
       if (!bloque) {
-        console.warn(`[motor] Índice ${item.indice} fuera de rango en '${nombre}'.`);
+        console.warn(`[motor] Índice ${indice} fuera de rango en '${nombre}'.`);
         continue;
       }
-      const fragmento = xml.slice(bloque.inicio, bloque.fin);
-      const nuevo =
-        bloque.clasificacion === 'linea'
-          ? escribirLinea(fragmento, escaparXml(item.valor))
-          : bloque.clasificacion === 'raya'
-            ? escribirRaya(fragmento, escaparXml(item.valor))
-            : escribirEnParrafo(fragmento, escaparXml(item.valor));
-      xml = xml.slice(0, bloque.inicio) + nuevo + xml.slice(bloque.fin);
-      escritos += 1;
+      const items = porIndice.get(indice);
+      let fragmento = xml.slice(bloque.inicio, bloque.fin);
+      for (const item of items) {
+        fragmento = escribirEnBloque(fragmento, bloque, item.numero, item.valor);
+      }
+      xml = xml.slice(0, bloque.inicio) + fragmento + xml.slice(bloque.fin);
+      escritos += items.length;
     }
     archivosZip[ruta] = strToU8(xml);
   }

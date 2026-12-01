@@ -6,6 +6,7 @@ const TRANSFORMACIONES = [
   'mayusculas',
   'minusculas',
   'fecha',
+  'fechaLarga',
   'pesos',
   'numero',
   'si_no',
@@ -20,15 +21,21 @@ const TRANSFORMACIONES = [
 const mapasEnProceso = new Map();
 
 const PROMPT_SISTEMA = [
-  'Eres un asistente que mapea espacios vacíos de formularios institucionales (Word o Excel) con los campos de un esquema de datos JSON.',
-  'Recibirás "documento": los espacios vacíos del formulario (candidatos), cada uno con su id, su tipo y el contexto (texto de la etiquiqueta vecina), y "esquema": las entidades con sus campos descritos.',
+  'Eres un asistente que mapea espacios diligenciables de formularios institucionales (Word o Excel) con los campos de un esquema de datos JSON.',
+  'Recibirás "documento": los espacios diligenciables (candidatos), cada uno con su id, su tipo y el contexto (texto de la etiquiqueta vecina), y "esquema": las entidades con sus campos descritos.',
+  'Tipos de candidato:',
+  '- "celda": ranura vacía junto a una etiqueta (en contexto.izquierda o contexto.arriba).',
+  '- "vacio": párrafo vacío del cuerpo, tras una etiqueta (contexto.anterior).',
+  '- "raya" / "linea": línea de relleno (____) o etiqueta con línea de relleno.',
+  '- "marcador": texto de muestra con un patrón de relleno; el campo "patron" es el fragmento EXACTO que se sustituye (cadenas de X, tokens como "DD de MMMM de AAAA" o "(00,0)", o el prompt de un control de contenido de Word como "Haga clic o pulse aquí para escribir texto." / "Elija un elemento."): el resto de la frase se conserva.',
   'Devuelve "entradas" que relacionen cada espacio diligenciable con exactamente una ruta del esquema y una transformación.',
   'Reglas:',
-  '1. Usa ids y rutas EXACTOS de lo recibido; nunca inventes.',
-  '2. Una misma ruta puede mapearse a varios espacios (el dato se repite en el formato), pero un mismo id no puede repetirse.',
-  '3. Ignora los espacios que no correspondan a ningún campo (firmas, «elaborado por», fechas de elaboración del formato, numeración de páginas); simplemente no los incluyas.',
-  '4. Transformaciones: "ninguna" por defecto; "mayusculas" para nombres propios que el formato pide en mayúsculas; "fecha" para fechas ISO; "pesos" para montos en pesos colombianos; "numero" para cifras planas; "si_no" para respuestas Sí/No; "x" para marcar casillas; "lista" para arreglos de valores; "jornada" para objetos { inicio, fin } de horarios; "catalogo" para códigos con catálogo (tipo de documento o nivel de riesgo).',
-  '5. Si el contexto del espacio no coincide con ningún campo del esquema, no lo incluyas.',
+  '1. Usa ids y rutas EXACTOS de lo recibido; nunca inventes. Un mismo id no puede repetirse; una misma ruta sí puede mapearse a varios espacios cuando el formato pide ese dato en varios lugares. Los ids con sufijo #n ("document:8#1", "document:8#2") son patrones distintos dentro del mismo párrafo: cada uno se mapea por separado.',
+  '2. NO repitas un mismo dato en las filas de tablas repetitivas (calendarios por semestre, listados de varios practicantes, secciones alternativas por tipo de vinculación): si el esquema no tiene el dato concreto de esa fila, déjala vacía.',
+  '3. Ignora los espacios que no correspondan a ningún campo: firmas, datos del coordinador o de la universidad (nombre, cargo, móvil, e-mail del responsable del programa), facultad, programa académico, radicados, y las columnas SÍ/NO de verificaciones que diligencia el coordinador. Simplemente no los incluyas.',
+  '4. Los candidatos sin contexto (etiquetas vacías) son espaciado del formato: ignóralos.',
+  '5. En "marcador" elige la transformación que produzca el texto natural del patrón: "fecha" para patrones tipo DD/MM/AAAA, "fechaLarga" para "DD de MMMM de AAAA", "numero" para "(00,0)", "pesos" para montos.',
+  '6. Transformaciones: "ninguna" por defecto; "mayusculas"/"minusculas" cuando el formato pide el texto en mayúsculas o minúsculas; "fecha" (ISO -> DD/MM/AAAA); "fechaLarga" (ISO -> "D de mes de AAAA"); "pesos" (COP con formato); "numero" (cifra plana); "si_no" (Sí/No); "x" (marcar casilla); "lista" (arreglo a texto separado por comas); "jornada" ({ inicio, fin } -> "inicio a fin"); "catalogo" (código a etiqueta, para tipo de documento y nivel de riesgo).',
   'Responde únicamente JSON conforme al esquema indicado.',
 ].join(' ');
 

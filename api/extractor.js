@@ -17,11 +17,51 @@ function decodificarXml(texto) {
     .replace(/&amp;/g, '&');
 }
 
-/** Clasifica el texto de un párrafo: vacío, línea de relleno o contenido. */
+/** Patrones de marcador de relleno: prompts de controles de contenido de
+ *  Word, cadenas de X, tokens DD/MMMM/AAAA/nn y frases guía de los formatos. */
+const PATRONES_MARCADOR = [
+  /Haga clic[^.]{0,80}\.?\s*/,
+  /Elija un elemento\.?\s*/,
+  /Detallar[^.]{0,80}\.?\s*/,
+  /\(\d{2},\d\)/,
+  /(?:\b(?:X{2,}|MMMM|AAAA|DD|MM|nn|semestre)\b)(?:\s+(?:de\s+)?\b(?:X{2,}|MMMM|AAAA|DD|MM|nn)\b)*/,
+  /número de (\S+) \1/,
+  /Nombre del estudiante/,
+  /Nombre de la facultad/,
+  /Lugar de expedición del documento/,
+  /Número de documento/,
+  /tipo de documento/,
+  /Número SNIES/,
+];
+
+/** Devuelve el primer marcador de relleno del texto, o null si no tiene. */
+function detectarMarcador(texto) {
+  for (const patron of PATRONES_MARCADOR) {
+    const encontrado = texto.match(patron);
+    if (encontrado) return encontrado[0].trim();
+  }
+  return null;
+}
+
+/** Todos los marcadores de relleno de un texto, sin repetidos, en orden. */
+function encontrarMarcadores(texto) {
+  const encontrados = [];
+  for (const patron of PATRONES_MARCADOR) {
+    const patronGlobal = patron.flags.includes('g') ? patron : new RegExp(patron.source, `${patron.flags}g`);
+    for (const coincidencia of texto.matchAll(patronGlobal)) {
+      const marcador = coincidencia[0].trim();
+      if (marcador && !encontrados.includes(marcador)) encontrados.push(marcador);
+    }
+  }
+  return encontrados;
+}
+
+/** Clasifica el texto de un párrafo: vacío, línea de relleno, marcador o contenido. */
 function clasificarTexto(texto) {
   const compacto = texto.replace(/\u00A0/g, ' ').trim();
   if (compacto === '') return 'vacio';
   if (/^[\s_.·•\-–—]+$/.test(compacto)) return 'raya';
+  if (detectarMarcador(texto)) return 'marcador';
   if (/[_·•\-–—]{3,}\s*$/.test(compacto)) return 'linea';
   return 'texto';
 }
@@ -50,16 +90,17 @@ function celdaEsContinua(xml, inicioTc) {
 
 /**
  * Enumera en orden de documento cada párrafo de un XML de Word, con su texto,
- * clasificación, posición de tabla/fila/celda y los offsets exactos del
- * fragmento bruto (para reescribirlo sin reinterpretarlo).
+ * clasificación, marcadores de relleno, posición de tabla/fila/celda y los
+ * offsets exactos del fragmento bruto (para reescribirlo sin reinterpretarlo).
  * @param {string} xml - Contenido de word/document.xml (o header/footer).
- * @returns {Array<{ inicio: number, fin: number, texto: string, clasificacion: string, enCelda: boolean, nivelTabla: number, fila: number, celda: number, celdaContinua: boolean }>}
+ * @returns {Array<{ inicio: number, fin: number, texto: string, clasificacion: string, marcadores: string[] | null, enCelda: boolean, tabla: number, fila: number, celda: number, celdaContinua: boolean }>}
  */
 export function enumerarParrafos(xml) {
   const regexEstructura =
     /<w:tbl\b[^>]*>|<\/w:tbl>|<w:tr\b[^>]*>|<\/w:tr>|<w:tc\b[^>]*>|<\/w:tc>|<w:p\b[^>]*(?:\/>|>[\s\S]*?<\/w:p>)/g;
   const bloques = [];
   const pilaTablas = [];
+  let contadorTablas = 0;
   let coincidencia;
 
   while ((coincidencia = regexEstructura.exec(xml)) !== null) {
@@ -68,13 +109,15 @@ export function enumerarParrafos(xml) {
     if (token.startsWith('<w:p')) {
       const nivel = pilaTablas.length ? pilaTablas[pilaTablas.length - 1] : null;
       const texto = textoDeNodos(token);
+      const clasificacion = clasificarTexto(texto);
       bloques.push({
         inicio: coincidencia.index,
         fin: coincidencia.index + token.length,
         texto,
-        clasificacion: clasificarTexto(texto),
+        clasificacion,
+        marcadores: clasificacion === 'marcador' ? encontrarMarcadores(texto) : null,
         enCelda: Boolean(nivel),
-        nivelTabla: pilaTablas.length - 1,
+        tabla: nivel ? nivel.id : -1,
         fila: nivel ? nivel.fila : -1,
         celda: nivel ? nivel.celda : -1,
         celdaContinua: Boolean(nivel && nivel.continua),
@@ -83,7 +126,8 @@ export function enumerarParrafos(xml) {
     }
 
     if (token.startsWith('<w:tbl')) {
-      pilaTablas.push({ fila: -1, celda: -1, continua: false });
+      contadorTablas += 1;
+      pilaTablas.push({ id: contadorTablas, fila: -1, celda: -1, continua: false });
     } else if (token.startsWith('</w:tbl')) {
       pilaTablas.pop();
     } else if (token.startsWith('<w:tr')) {
@@ -117,6 +161,22 @@ export function rutasDocx(archivosZip) {
   return rutas;
 }
 
+/** ¿El texto parece una etiqueta (corto y sin puntuación de cierre de frase)? */
+function esEtiqueta(texto) {
+  const compacto = texto.trim();
+  return compacto.length > 0 && compacto.length <= 60 && !/[.;,…]\s*$/.test(compacto);
+}
+
+/** ¿El párrafo vacío tiene un vecino vacío en el cuerpo? Indica espaciado. */
+function vecinoVacio(bloques, indice) {
+  const previo = bloques[indice - 1];
+  const siguiente = bloques[indice + 1];
+  return (
+    (Boolean(previo) && !previo.enCelda && previo.clasificacion === 'vacio') ||
+    (Boolean(siguiente) && !siguiente.enCelda && siguiente.clasificacion === 'vacio')
+  );
+}
+
 /** Estructura de un .docx: párrafos clasificados y candidatos diligenciables. */
 function estructuraDocx(archivosZip, rutas) {
   const archivos = [];
@@ -130,29 +190,64 @@ function estructuraDocx(archivosZip, rutas) {
     const textosCelda = new Map();
     for (const bloque of bloques) {
       if (!bloque.enCelda || !bloque.texto) continue;
-      const clave = `${bloque.nivelTabla}:${bloque.fila}:${bloque.celda}`;
+      const clave = `${bloque.tabla}:${bloque.fila}:${bloque.celda}`;
       const previo = textosCelda.get(clave) || '';
       textosCelda.set(clave, previo ? `${previo} ${bloque.texto}` : bloque.texto);
+    }
+
+    // Filas que ya tienen una ranura con marcador: sus celdas vacías son espaciado.
+    const filasConMarcador = new Set();
+    for (const bloque of bloques) {
+      if (bloque.enCelda && bloque.clasificacion === 'marcador') {
+        filasConMarcador.add(`${bloque.tabla}:${bloque.fila}`);
+      }
     }
 
     let anterior = '';
     for (const [indice, bloque] of bloques.entries()) {
       if (bloque.clasificacion === 'texto') {
-        anterior = bloque.texto;
+        // El contexto de los párrafos del cuerpo no debe mezclarse con texto de tablas.
+        if (!bloque.enCelda) anterior = bloque.texto;
         continue;
       }
       if (bloque.celdaContinua) continue;
 
+      // Celda vacía en una fila que ya tiene marcador: espaciado, no ranura.
+      if (bloque.clasificacion === 'vacio' && bloque.enCelda && filasConMarcador.has(`${bloque.tabla}:${bloque.fila}`)) {
+        continue;
+      }
+
+      // Párrafo vacío del cuerpo: solo es ranura si sigue a una etiqueta y no
+      // forma parte de una serie de vacíos (separadores entre párrafos).
+      if (bloque.clasificacion === 'vacio' && !bloque.enCelda) {
+        if (!esEtiqueta(anterior) || vecinoVacio(bloques, indice)) continue;
+      }
+
       const contexto = bloque.enCelda
         ? {
-            izquierda: textosCelda.get(`${bloque.nivelTabla}:${bloque.fila}:${bloque.celda - 1}`) || '',
-            arriba: textosCelda.get(`${bloque.nivelTabla}:${bloque.fila - 1}:${bloque.celda}`) || '',
+            izquierda: textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda - 1}`) || '',
+            arriba: textosCelda.get(`${bloque.tabla}:${bloque.fila - 1}:${bloque.celda}`) || '',
           }
         : { anterior };
 
+      // Un párrafo con marcadores aporta un candidato por patrón de relleno
+      // (documento:8#1, documento:8#2…); el resto aporta un candidato único.
+      if (bloque.clasificacion === 'marcador') {
+        for (const [posicion, patron] of bloque.marcadores.entries()) {
+          candidatos.push({
+            id: `${nombre}:${indice}#${posicion + 1}`,
+            tipo: 'marcador',
+            texto: bloque.texto,
+            patron,
+            contexto,
+          });
+        }
+        continue;
+      }
+
       candidatos.push({
         id: `${nombre}:${indice}`,
-        tipo: bloque.enCelda ? 'celda' : bloque.clasificacion,
+        tipo: bloque.enCelda && bloque.clasificacion === 'vacio' ? 'celda' : bloque.clasificacion,
         texto: bloque.texto,
         contexto,
       });
