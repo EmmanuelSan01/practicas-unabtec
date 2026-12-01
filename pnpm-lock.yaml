@@ -188,6 +188,9 @@ importers:
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.3
 
 packages:
 
@@ -196,6 +199,11 @@ packages:
     engines: {node: '>=12'}
     hasBin: true
 
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+
 snapshots:
 
   dotenv@18.0.10: {}
+
+  fflate@0.8.3: {}
