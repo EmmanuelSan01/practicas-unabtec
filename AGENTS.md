@@ -2,7 +2,7 @@
 
 Prototipo de la aplicación de gestión de prácticas académicas (Facultad de Estudios Técnicos y Tecnológicos). Dos piezas independientes:
 
-- **Frontend SPA estático**: `index.html` + `css/styles.css` + `js/script.js`. HTML/CSS/JS vanilla, sin frameworks ni build; la persistencia de datos es exclusivamente en `localStorage` (clave `gestionPracticasFETT`). La única llamada al servidor es la descarga de documentos (`GET /api/download` en blanco; `POST /api/download` diligenciado, cableado del frontend pendiente).
+- **Frontend SPA estático**: `index.html` + `css/styles.css` + `js/script.js`. HTML/CSS/JS vanilla, sin frameworks ni build; la persistencia de datos es exclusivamente en `localStorage` (clave `gestionPracticasFETT`). La única llamada al servidor es la generación de documentos desde el modal de prácticas: `POST /api/download` con `{ codigo, datos }` diligenciado (el `GET /api/download` en blanco queda como API del servidor, sin uso en el frontend).
 - **Servidor local Node** (WIP, para descargar y diligenciar formatos institucionales desde SuiteVE): `server.local.js` + `api/` con módulos desacoplados: `download.js` (handlers `GET`/`POST`), `suiteve.js` (cliente SuiteVE + caché diaria), `plantillas.js` (caché por versión en `cache-plantillas/`), `extractor.js` (walker OOXML compartido), `mapeo.js` (mapas con IA) y `motor.js` (escritura en el documento).
 
 ## Comandos
@@ -43,7 +43,7 @@ Prototipo de la aplicación de gestión de prácticas académicas (Facultad de E
 - Convención de marcado del usuario para los datalists: el input va DENTRO del `<label>` y sin `for` (EPS, ARL, estudiante, empresa). Consérvala en campos similares nuevos.
 - Los registros antiguos de localStorage pueden no tener campos nuevos: el render debe tolerar claves ausentes (`formatearCampo` devuelve «—»).
 - Mantén sincronizados los asteriscos de obligatorio del HTML (`.obligatorio`) con `requerido: true` en `REGLAS` (ya llegaron a desincronizarse).
-- «Generar documentos» (solo filas de práctica): botón de icono → modal con el catálogo `DOCUMENTOS` (espejo de la sección 1 de `analisis-campos.md`, incluidas las extensiones) → `GET /api/download?codigo=…` → guardado vía blob. El servidor ya expone además `POST /api/download` con `{ codigo, datos }` (datos anidados por entidad según `api/esquema-datos.js`) que devuelve el formato diligenciado; el cableado del modal a ese POST es el siguiente hito pendiente. Al añadir o cambiar un documento, actualiza la tabla en `analisis-campos.md` y el catálogo `DOCUMENTOS` (y su ícono en `iconoExtension` si la extensión es nueva).
+- «Generar documentos» (solo filas de práctica): botón de icono → modal con el catálogo `DOCUMENTOS` (espejo de la sección 1 de `analisis-campos.md`, incluidas las extensiones) → `POST /api/download` con `{ codigo, datos }`; `armarDatosDocumento` arma `datos` desde localStorage como espejo de `api/esquema-datos.js`: copia las claves de `CAMPOS_DATOS` y deriva `estudiante.edad`, `practica.estudiante`/`empresa` (nombres en texto de los registros asociados) y `practica.duracionMeses` — si el esquema gana o pierde campos, sincroniza `CAMPOS_DATOS`. La descarga valida `respuesta.ok` antes de guardar: en error muestra el detalle en un toast y jamás escribe la respuesta como archivo (los cuerpos de error solo los guardan clientes manuales tipo `curl -o`). Al añadir o cambiar un documento, actualiza la tabla en `analisis-campos.md` y el catálogo `DOCUMENTOS` (y su ícono en `iconoExtension` si la extensión es nueva).
 
 ## Fuente de verdad de los campos
 

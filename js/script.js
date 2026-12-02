@@ -1150,11 +1150,15 @@ function iconoExtension(extension) {
 /** Indica si hay un lote de descargas de documentos en curso. */
 let descargaDocumentosEnCurso = false;
 
+/** Práctica cuyos documentos genera el modal abierto en este momento. */
+let practicaDocumentos = null;
+
 /** Abre el modal de generación de documentos para una práctica registrada. */
 function abrirModalDocumentos(entidad, id) {
   if (entidad !== 'practicas') return;
   const registro = buscarPorId('practicas', id);
   if (!registro) return;
+  practicaDocumentos = registro;
 
   document.getElementById('modal-documentos-subtitulo').textContent =
     `Documentos de la práctica ${descripcionRegistro('practicas', registro)}`;
@@ -1214,11 +1218,67 @@ function actualizarEstadoModalDocumentos() {
   boton.textContent = seleccionadas === 0 ? 'Descargar' : `Descargar (${seleccionadas})`;
 }
 
-/** Descarga y guarda en el equipo un documento por su código, vía el servidor local. */
-async function descargarDocumento(codigo) {
+/** Campos que viajan al servidor por entidad (espejo de api/esquema-datos.js). */
+const CAMPOS_DATOS = {
+  estudiante: [
+    'nombre', 'tipoDocumento', 'numeroDocumento', 'lugarExpedicion', 'fechaNacimiento',
+    'idEstudiantil', 'cohorte', 'semestre', 'telefono', 'correo', 'eps',
+    'contactoEmergenciaNombre', 'contactoEmergenciaTelefono',
+  ],
+  empresa: [
+    'nombre', 'nit', 'sectorEconomico', 'direccion', 'jornada',
+    'representanteLegalNombre', 'representanteLegalTipoDocumento', 'representanteLegalNumeroDocumento',
+  ],
+  practica: [
+    'periodoAcademico', 'periodoPractica', 'cursoPractica', 'tipoPractica', 'areaDesarrollo',
+    'tipoVinculacion', 'fechaInicio', 'fechaFin', 'diasTrabajo', 'jornadaManana', 'jornadaTarde',
+    'dedicacionHoras', 'auxilioEconomico', 'duracionSemanas', 'arl', 'pagadorArl', 'nivelRiesgo',
+    'tutorEmpresarialNombre', 'tutorEmpresarialCargo', 'tutorEmpresarialTipoDocumento',
+    'tutorEmpresarialNumeroDocumento', 'tutorEmpresarialTelefono', 'tutorEmpresarialCorreo',
+    'profesorMonitorNombre', 'profesorMonitorTelefono', 'profesorMonitorExtensionInstitucional',
+    'profesorMonitorCorreo',
+  ],
+};
+
+/** Copia de un registro solo los campos que exige el contrato del servidor. */
+function copiarCamposDatos(registro, campos) {
+  const datos = {};
+  for (const campo of campos) {
+    if (registro && registro[campo] !== undefined) datos[campo] = registro[campo];
+  }
+  return datos;
+}
+
+/** Arma el objeto `datos` ({ estudiante, empresa, practica }) del POST. */
+function armarDatosDocumento(practica) {
+  const estudiante = buscarPorId('estudiantes', practica.estudianteId) || {};
+  const empresa = buscarPorId('empresas', practica.empresaId) || {};
+
+  const datos = {
+    estudiante: copiarCamposDatos(estudiante, CAMPOS_DATOS.estudiante),
+    empresa: copiarCamposDatos(empresa, CAMPOS_DATOS.empresa),
+    practica: copiarCamposDatos(practica, CAMPOS_DATOS.practica),
+  };
+
+  // Campos del contrato que no viven en localStorage: se derivan al armar.
+  datos.estudiante.edad = calcularEdad(estudiante.fechaNacimiento);
+  datos.practica.estudiante = estudiante.nombre || null;
+  datos.practica.empresa = empresa.nombre || null;
+  const semanas = datos.practica.duracionSemanas ?? calcularDuracionSemanas(practica.fechaInicio, practica.fechaFin);
+  datos.practica.duracionSemanas = semanas;
+  datos.practica.duracionMeses = calcularDuracionMeses(semanas);
+  return datos;
+}
+
+/** Descarga y guarda en el equipo el formato diligenciado, vía POST al servidor local. */
+async function descargarDocumento(codigo, datos) {
   let respuesta;
   try {
-    respuesta = await fetch(`/api/download?codigo=${encodeURIComponent(codigo)}`);
+    respuesta = await fetch('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo, datos }),
+    });
   } catch {
     const error = new Error('sin conexión con el servidor local');
     error.esConexion = true;
@@ -1264,6 +1324,9 @@ async function descargarDocumentosSeleccionados() {
   const codigos = codigosSeleccionados();
   if (!codigos.length) return;
 
+  if (!practicaDocumentos) return;
+  const datos = armarDatosDocumento(practicaDocumentos);
+
   descargaDocumentosEnCurso = true;
   actualizarEstadoModalDocumentos();
 
@@ -1274,7 +1337,7 @@ async function descargarDocumentosSeleccionados() {
   try {
     for (const codigo of codigos) {
       try {
-        await descargarDocumento(codigo);
+        await descargarDocumento(codigo, datos);
         descargados += 1;
       } catch (error) {
         if (error.esConexion) falloDeConexion = true;
