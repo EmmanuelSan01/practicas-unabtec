@@ -96,8 +96,7 @@ function celdaEsContinua(xml, inicioTc) {
  * @returns {Array<{ inicio: number, fin: number, texto: string, clasificacion: string, marcadores: string[] | null, enCelda: boolean, tabla: number, fila: number, celda: number, celdaContinua: boolean }>}
  */
 export function enumerarParrafos(xml) {
-  const regexEstructura =
-    /<w:tbl\b[^>]*?>|<\/w:tbl>|<w:tr\b[^>]*?>|<\/w:tr>|<w:tc\b[^>]*?>|<\/w:tc>|<w:p\b[^>]*?(?:\/>|>[\s\S]*?<\/w:p>)/g;
+  const regexEstructura = /<w:tbl\b[^>]*?>|<\/w:tbl>|<w:tr\b[^>]*?>|<\/w:tr>|<w:tc\b[^>]*?>|<\/w:tc>|<w:p\b[^>]*?(?:\/>|>[\s\S]*?<\/w:p>)/g;
   const bloques = [];
   const pilaTablas = [];
   let contadorTablas = 0;
@@ -291,7 +290,7 @@ export function listarHojas(archivosZip) {
     hojas.push({
       nombre: (hoja[0].match(/\bname="([^"]*)"/) || [])[1] || '',
       rid: (hoja[0].match(/\br:id="([^"]*)"/) || [])[1] || '',
-      oculta: /\bstate="hidden"/.test(hoja[0]),
+      oculta: /\bstate="(?:hidden|veryHidden)"/.test(hoja[0]),
     });
   }
 
