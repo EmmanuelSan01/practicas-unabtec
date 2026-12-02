@@ -8,8 +8,7 @@ import path from 'node:path';
  */
 const RUTA_CACHE = path.join(process.cwd(), 'cache-attids.json');
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 /** Extensiones que el servicio sabe interpretar y diligenciar. */
 export const EXTENSIONES_VALIDAS = ['.docx', '.xlsx'];
@@ -53,7 +52,7 @@ async function guardarCache(cache) {
     await fs.writeFile(rutaTmp, JSON.stringify(cache, null, 2));
     await fs.rename(rutaTmp, RUTA_CACHE);
   } catch (error) {
-    await fs.unlink(rutaTmp).catch(() => {});
+    await fs.unlink(rutaTmp).catch(() => { });
     throw error;
   }
 }
@@ -66,7 +65,7 @@ function actualizarCache(mutador) {
     await mutador(cache);
     await guardarCache(cache);
   });
-  colaCache = tarea.catch(() => {});
+  colaCache = tarea.catch(() => { });
   return tarea;
 }
 
