@@ -1,5 +1,5 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
-import { enumerarParrafos, rutasDocx, listarHojas, filaDe, columnaDe } from './extractor.js';
+import { enumerarParrafos, rutasDocx, listarHojas, filaDe, columnaDe, textosCompartidos, textoDeCelda } from './extractor.js';
 import { CATALOGOS_POR_RUTA } from './esquema-datos.js';
 
 // Escapa los caracteres que no pueden ir sueltos en el texto de un XML.
@@ -244,9 +244,10 @@ function diligenciarDocx(buffer, escrituras) {
 // XLSX: escritura de celdas
 // ==========================================
 
-// Sustituye o inserta una celda, conservando su estilo y sin tocar fórmulas.
-function escribirCelda(xml, ref, valor, esNumero) {
-  const regexCelda = new RegExp(`<c\\b[^>]*\\br="${ref}"[^>]*(?:/>|>[\\s\\S]*?</c>)`);
+// Sustituye una celda vacía o añade el valor tras su etiqueta, conservando
+// el estilo y sin tocar celdas con fórmula.
+function escribirCelda(xml, ref, valor, esNumero, compartidos) {
+  const regexCelda = new RegExp(`<c\\b[^>]*?\\br="${ref}"[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
   const existente = regexCelda.exec(xml);
 
   if (existente) {
@@ -257,9 +258,17 @@ function escribirCelda(xml, ref, valor, esNumero) {
     }
     const estilo = (nodo.match(/\bs="(\d+)"/) || [])[1];
     const sAttr = estilo ? ` s="${estilo}"` : '';
-    const reemplazo = esNumero
-      ? `<c r="${ref}"${sAttr}><v>${valor}</v></c>`
-      : `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${escaparXml(valor)}</t></is></c>`;
+    const textoActual = textoDeCelda(nodo, compartidos);
+    let reemplazo;
+    if (textoActual && textoActual.trim()) {
+      // Celda con etiqueta y espacio de relleno («AM:    »): se añade tras la etiqueta.
+      const etiqueta = `${textoActual.replace(/\s+$/, '')} ${valor}`;
+      reemplazo = `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${escaparXml(etiqueta)}</t></is></c>`;
+    } else if (esNumero) {
+      reemplazo = `<c r="${ref}"${sAttr}><v>${valor}</v></c>`;
+    } else {
+      reemplazo = `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${escaparXml(valor)}</t></is></c>`;
+    }
     return xml.slice(0, existente.index) + reemplazo + xml.slice(existente.index + nodo.length);
   }
 
@@ -273,7 +282,7 @@ function insertarCelda(xml, ref, valor, esNumero) {
     ? `<c r="${ref}"><v>${valor}</v></c>`
     : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escaparXml(valor)}</t></is></c>`;
 
-  const regexFila = new RegExp(`<row\\b[^>]*\\br="${fila}"[^>]*(?:/>|>[\\s\\S]*?</row>)`);
+  const regexFila = new RegExp(`<row\\b[^>]*?\\br="${fila}"[^>]*?(?:/>|>[\\s\\S]*?</row>)`);
   const filaExistente = regexFila.exec(xml);
 
   if (filaExistente) {
@@ -287,7 +296,7 @@ function insertarCelda(xml, ref, valor, esNumero) {
     } else {
       const columna = columnaDe(ref);
       let posicion = null;
-      for (const celda of nodoFila.matchAll(/<c\b[^>]*(?:\/>|>[\s\S]*?<\/c>)/g)) {
+      for (const celda of nodoFila.matchAll(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g)) {
         const refCelda = (celda[0].match(/\br="([A-Z]+[0-9]+)"/) || [])[1];
         if (refCelda && columnaDe(refCelda) > columna) {
           posicion = celda.index;
@@ -304,7 +313,7 @@ function insertarCelda(xml, ref, valor, esNumero) {
 
   // Fila inexistente: se inserta completa en orden antes de la primera mayor.
   const filaNueva = `<row r="${fila}">${nodo}</row>`;
-  for (const filaActual of xml.matchAll(/<row\b[^>]*\br="(\d+)"[^>]*(?:\/>|>[\s\S]*?<\/row>)/g)) {
+  for (const filaActual of xml.matchAll(/<row\b[^>]*?\br="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g)) {
     if (Number(filaActual[1]) > fila) {
       return xml.slice(0, filaActual.index) + filaNueva + xml.slice(filaActual.index);
     }
@@ -318,14 +327,16 @@ function insertarCelda(xml, ref, valor, esNumero) {
   throw new Error(`La hoja no tiene sheetData donde insertar la celda ${ref}.`);
 }
 
-// Diligencia un .xlsx según las escrituras agrupadas por id (hojaN!Ref).
+// Diligencia un .xlsx según las escrituras agrupadas por id (hojaN!Ref o hojaN!A1:B2).
 function diligenciarXlsx(buffer, escrituras) {
   const archivosZip = unzipSync(new Uint8Array(buffer));
   const hojas = listarHojas(archivosZip);
+  const compartidos = textosCompartidos(archivosZip);
 
   const porHoja = new Map();
   for (const { entrada, valor } of escrituras) {
-    const coincide = entrada.objetivo.match(/^hoja(\d+)!([A-Z]+[0-9]+)$/);
+    // El id de un área combinada es su rango; se escribe en el ancla (primera celda).
+    const coincide = entrada.objetivo.match(/^hoja(\d+)!([A-Z]+[0-9]+)(?::[A-Z]+[0-9]+)?$/);
     if (!coincide) {
       console.warn(`[motor] Objetivo xlsx no reconocido: '${entrada.objetivo}'.`);
       continue;
@@ -345,7 +356,7 @@ function diligenciarXlsx(buffer, escrituras) {
     let xml = strFromU8(archivosZip[hoja.archivo]);
     for (const item of items) {
       try {
-        xml = escribirCelda(xml, item.ref, item.valor, item.esNumero);
+        xml = escribirCelda(xml, item.ref, item.valor, item.esNumero, compartidos);
         escritos += 1;
       } catch (error) {
         console.warn(`[motor] No se pudo escribir ${item.ref}: ${error.message}`);

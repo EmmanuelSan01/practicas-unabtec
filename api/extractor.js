@@ -97,7 +97,7 @@ function celdaEsContinua(xml, inicioTc) {
  */
 export function enumerarParrafos(xml) {
   const regexEstructura =
-    /<w:tbl\b[^>]*>|<\/w:tbl>|<w:tr\b[^>]*>|<\/w:tr>|<w:tc\b[^>]*>|<\/w:tc>|<w:p\b[^>]*(?:\/>|>[\s\S]*?<\/w:p>)/g;
+    /<w:tbl\b[^>]*?>|<\/w:tbl>|<w:tr\b[^>]*?>|<\/w:tr>|<w:tc\b[^>]*?>|<\/w:tc>|<w:p\b[^>]*?(?:\/>|>[\s\S]*?<\/w:p>)/g;
   const bloques = [];
   const pilaTablas = [];
   let contadorTablas = 0;
@@ -283,7 +283,7 @@ export function refDe(fila, columna) {
   return `${letras}${fila}`;
 }
 
-// Enumera las hojas de un libro con su nombre y ruta XML dentro del zip.
+// Enumera las hojas de un libro con su nombre, ruta XML y estado oculto.
 export function listarHojas(archivosZip) {
   const hojas = [];
   const workbook = strFromU8(archivosZip['xl/workbook.xml'] || new Uint8Array());
@@ -291,6 +291,7 @@ export function listarHojas(archivosZip) {
     hojas.push({
       nombre: (hoja[0].match(/\bname="([^"]*)"/) || [])[1] || '',
       rid: (hoja[0].match(/\br:id="([^"]*)"/) || [])[1] || '',
+      oculta: /\bstate="hidden"/.test(hoja[0]),
     });
   }
 
@@ -305,11 +306,11 @@ export function listarHojas(archivosZip) {
     porRid.set(id, ruta);
   }
 
-  return hojas.map((hoja) => ({ nombre: hoja.nombre, archivo: porRid.get(hoja.rid) || null }));
+  return hojas.map((hoja) => ({ nombre: hoja.nombre, archivo: porRid.get(hoja.rid) || null, oculta: hoja.oculta }));
 }
 
 // Textos compartidos de un libro (xl/sharedStrings.xml).
-function textosCompartidos(archivosZip) {
+export function textosCompartidos(archivosZip) {
   const contenido = archivosZip['xl/sharedStrings.xml'];
   if (!contenido) return [];
   const xml = strFromU8(contenido);
@@ -317,7 +318,7 @@ function textosCompartidos(archivosZip) {
 }
 
 // Texto visible de una celda; null si no tiene valor (celda vacía).
-function textoDeCelda(celda, compartidos) {
+export function textoDeCelda(celda, compartidos) {
   const tipo = (celda.match(/\bt="([^"]+)"/) || [])[1];
   if (tipo === 'inlineStr') return textoDeNodos(celda, 't');
   const valor = (celda.match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/) || [])[1];
@@ -326,13 +327,15 @@ function textoDeCelda(celda, compartidos) {
   return decodificarXml(valor);
 }
 
-// Celdas de continuación de rangos combinados (mergeCell): no son diligenciables.
-function celdasContinuasDeFusion(xml) {
+// Fusiones de una hoja: refs de continuación (no diligenciables) y rango por ancla.
+function fusionesDeHoja(xml) {
   const continuas = new Set();
+  const porAncla = new Map();
   for (const fusion of xml.matchAll(/<mergeCell\b[^>]*>/g)) {
     const rango = (fusion[0].match(/\bref="([A-Z]+[0-9]+:[A-Z]+[0-9]+)"/) || [])[1];
     if (!rango) continue;
     const [ancla, fin] = rango.split(':');
+    porAncla.set(ancla, rango);
     for (let fila = filaDe(ancla); fila <= filaDe(fin); fila += 1) {
       for (let columna = columnaDe(ancla); columna <= columnaDe(fin); columna += 1) {
         const ref = refDe(fila, columna);
@@ -340,45 +343,99 @@ function celdasContinuasDeFusion(xml) {
       }
     }
   }
-  return continuas;
+  return { continuas, porAncla };
 }
 
-// Estructura de un .xlsx: hojas, celdas con texto y celdas vacías candidatas.
+// Texto del primer vecino con valor a la izquierda (máximo 4 columnas).
+function vecinoIzquierda(conTexto, ref) {
+  const fila = filaDe(ref);
+  for (let col = columnaDe(ref) - 1; col >= columnaDe(ref) - 4 && col >= 1; col -= 1) {
+    const texto = conTexto.get(refDe(fila, col));
+    if (texto) return texto;
+  }
+  return '';
+}
+
+// Texto del primer vecino con valor arriba (máximo 4 filas).
+function vecinoArriba(conTexto, ref) {
+  const col = columnaDe(ref);
+  for (let fila = filaDe(ref) - 1; fila >= filaDe(ref) - 4 && fila >= 1; fila -= 1) {
+    const texto = conTexto.get(refDe(fila, col));
+    if (texto) return texto;
+  }
+  return '';
+}
+
+// Etiquetas de la misma columna en un rango de ±6 filas: identifican el bloque.
+function textoColumna(porColumna, ref) {
+  const items = porColumna.get(columnaDe(ref));
+  if (!items) return '';
+  const fila = filaDe(ref);
+  return items
+    .filter((item) => Math.abs(item.fila - fila) <= 6)
+    .sort((a, b) => a.fila - b.fila)
+    .map((item) => item.texto)
+    .join(' | ');
+}
+
+// Un contexto con letras: sin etiquetas cercanas, la celda es margen decorativo.
+function tieneEtiquetas(contexto) {
+  return /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}/.test(`${contexto.izquierda} ${contexto.arriba} ${contexto.columna}`);
+}
+
+// Estructura de un .xlsx: hojas, celdas con texto, celdas vacías candidatas
+// y etiquetas con espacio de relleno en la misma celda («AM:    »).
 function estructuraXlsx(archivosZip) {
   const hojas = [];
   const candidatos = [];
   const compartidos = textosCompartidos(archivosZip);
 
   for (const [indice, hoja] of listarHojas(archivosZip).entries()) {
-    if (!hoja.archivo || !archivosZip[hoja.archivo]) continue;
+    // Las hojas ocultas no son parte del formulario visible: se ignoran.
+    if (!hoja.archivo || hoja.oculta || !archivosZip[hoja.archivo]) continue;
     const xml = strFromU8(archivosZip[hoja.archivo]);
 
     const conTexto = new Map();
+    const porColumna = new Map();
     const vacias = [];
-    for (const celdaCoincide of xml.matchAll(/<c\b[^>]*(?:\/>|>[\s\S]*?<\/c>)/g)) {
+    const lineas = [];
+    for (const celdaCoincide of xml.matchAll(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g)) {
       const celda = celdaCoincide[0];
       const ref = (celda.match(/\br="([A-Z]+[0-9]+)"/) || [])[1];
       // Las celdas con fórmula nunca se sobrescriben.
       if (!ref || /<f[\s>]/.test(celda)) continue;
       const texto = textoDeCelda(celda, compartidos);
-      if (texto !== null) conTexto.set(ref, texto);
-      else vacias.push(ref);
+      if (texto !== null && texto.trim()) {
+        conTexto.set(ref, texto);
+        const col = columnaDe(ref);
+        if (!porColumna.has(col)) porColumna.set(col, []);
+        porColumna.get(col).push({ fila: filaDe(ref), texto });
+        if (/^(.{0,60}[:：])\s{2,}$/.test(texto)) lineas.push({ ref, texto });
+      } else if (texto === null) {
+        vacias.push(ref);
+      }
     }
 
-    const continuas = celdasContinuasDeFusion(xml);
+    const { continuas, porAncla } = fusionesDeHoja(xml);
+    const contextoDe = (ref) => ({
+      izquierda: vecinoIzquierda(conTexto, ref),
+      arriba: vecinoArriba(conTexto, ref),
+      columna: textoColumna(porColumna, ref),
+    });
+
+    // El id de un área combinada es su rango (hoja0!B13:C13): es lo que el
+    // modelo devuelve de forma natural y el motor escribe en el ancla.
     for (const ref of vacias) {
       if (continuas.has(ref)) continue;
-      candidatos.push({
-        id: `hoja${indice}!${ref}`,
-        tipo: 'celda',
-        texto: '',
-        contexto: {
-          izquierda: conTexto.get(refDe(filaDe(ref), columnaDe(ref) - 1)) || '',
-          arriba: conTexto.get(refDe(filaDe(ref) - 1, columnaDe(ref))) || '',
-        },
-      });
+      const contexto = contextoDe(ref);
+      if (!tieneEtiquetas(contexto)) continue;
+      const id = porAncla.has(ref) ? `hoja${indice}!${porAncla.get(ref)}` : `hoja${indice}!${ref}`;
+      candidatos.push({ id, tipo: 'celda', texto: '', contexto });
     }
-    hojas.push({ nombre: hoja.nombre, conTexto: conTexto.size, vacias: vacias.length });
+    for (const { ref, texto } of lineas) {
+      candidatos.push({ id: `hoja${indice}!${ref}`, tipo: 'linea', texto, contexto: contextoDe(ref) });
+    }
+    hojas.push({ nombre: hoja.nombre, conTexto: conTexto.size, vacias: vacias.length, lineas: lineas.length });
   }
 
   return { hojas, candidatos };

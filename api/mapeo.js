@@ -12,9 +12,10 @@ const PROMPT_SISTEMA = dedent`
   Eres un asistente que mapea espacios diligenciables de formularios institucionales (Word o Excel) con los campos de un esquema de datos JSON.
   Recibirás "documento": los espacios diligenciables (candidatos), cada uno con su id, su tipo y el contexto (texto de la etiqueta vecina), y "esquema": las entidades con sus campos descritos.
   Tipos de candidato:
-  - "celda": ranura vacía junto a una etiqueta (en contexto.izquierda o contexto.arriba).
+  - "celda": ranura vacía junto a una etiqueta (en contexto.izquierda o contexto.arriba; en Excel, contexto.columna lista las demás etiquetas de esa columna: úsalo para identificar el bloque, p. ej. estudiante vs. tutor vs. profesor monitor). Cuando el id es un rango (hoja0!B13:C13) la ranura es un área combinada del formato: prefíerela sobre celdas sueltas que compartan la misma etiqueta.
   - "vacio": párrafo vacío del cuerpo, tras una etiqueta (contexto.anterior).
-  - "raya" / "linea": línea de relleno (___) o etiqueta con línea de relleno.
+  - "raya": línea de relleno (___).
+  - "linea": etiqueta con espacio para completar en el mismo sitio ("Etiqueta: ___" en Word, o una celda tipo "AM:    " en Excel): el valor se escribe a continuación de la etiqueta.
   - "marcador": texto de muestra con un patrón de relleno; el campo "patron" es el fragmento EXACTO que se sustituye (cadenas de X, tokens como "DD de MMMM de AAAA" o "(00,0)", o el prompt de un control de contenido de Word como "Haga clic o pulse aquí para escribir texto." / "Elija un elemento."): el resto de la frase se conserva.
   Devuelve "entradas" que relacionen cada espacio diligenciable con exactamente una ruta del esquema y una transformación.
   Reglas:
