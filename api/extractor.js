@@ -7,7 +7,7 @@ import { unzipSync, strFromU8 } from 'fflate';
  * posición real donde se escribe el valor.
  */
 
-/** Decodifica las entidades XML básicas de un fragmento de texto. */
+// Decodifica las entidades XML básicas de un fragmento de texto.
 function decodificarXml(texto) {
   return texto
     .replace(/&lt;/g, '<')
@@ -34,7 +34,7 @@ const PATRONES_MARCADOR = [
   /Número SNIES/,
 ];
 
-/** Devuelve el primer marcador de relleno del texto, o null si no tiene. */
+// Devuelve el primer marcador de relleno del texto, o null si no tiene.
 function detectarMarcador(texto) {
   for (const patron of PATRONES_MARCADOR) {
     const encontrado = texto.match(patron);
@@ -43,7 +43,7 @@ function detectarMarcador(texto) {
   return null;
 }
 
-/** Todos los marcadores de relleno de un texto, sin repetidos, en orden. */
+// Todos los marcadores de relleno de un texto, sin repetidos, en orden.
 function encontrarMarcadores(texto) {
   const encontrados = [];
   for (const patron of PATRONES_MARCADOR) {
@@ -56,7 +56,7 @@ function encontrarMarcadores(texto) {
   return encontrados;
 }
 
-/** Clasifica el texto de un párrafo: vacío, línea de relleno, marcador o contenido. */
+// Clasifica el texto de un párrafo: vacío, línea de relleno, marcador o contenido.
 function clasificarTexto(texto) {
   const compacto = texto.replace(/\u00A0/g, ' ').trim();
   if (compacto === '') return 'vacio';
@@ -148,7 +148,7 @@ export function enumerarParrafos(xml) {
   return bloques;
 }
 
-/** Rutas XML de un .docx con espacios diligenciables (cuerpo, encabezados y pies). */
+// Rutas XML de un .docx con espacios diligenciables (cuerpo, encabezados y pies).
 export function rutasDocx(archivosZip) {
   const rutas = [];
   for (const nombre of Object.keys(archivosZip)) {
@@ -161,13 +161,13 @@ export function rutasDocx(archivosZip) {
   return rutas;
 }
 
-/** ¿El texto parece una etiqueta (corto y sin puntuación de cierre de frase)? */
+// ¿El texto parece una etiqueta (corto y sin puntuación de cierre de frase)?
 function esEtiqueta(texto) {
   const compacto = texto.trim();
   return compacto.length > 0 && compacto.length <= 60 && !/[.;,…]\s*$/.test(compacto);
 }
 
-/** ¿El párrafo vacío tiene un vecino vacío en el cuerpo? Indica espaciado. */
+// ¿El párrafo vacío tiene un vecino vacío en el cuerpo? Indica espaciado.
 function vecinoVacio(bloques, indice) {
   const previo = bloques[indice - 1];
   const siguiente = bloques[indice + 1];
@@ -177,7 +177,7 @@ function vecinoVacio(bloques, indice) {
   );
 }
 
-/** Estructura de un .docx: párrafos clasificados y candidatos diligenciables. */
+// Estructura de un .docx: párrafos clasificados y candidatos diligenciables.
 function estructuraDocx(archivosZip, rutas) {
   const archivos = [];
   const candidatos = [];
@@ -225,9 +225,9 @@ function estructuraDocx(archivosZip, rutas) {
 
       const contexto = bloque.enCelda
         ? {
-            izquierda: textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda - 1}`) || '',
-            arriba: textosCelda.get(`${bloque.tabla}:${bloque.fila - 1}:${bloque.celda}`) || '',
-          }
+          izquierda: textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda - 1}`) || '',
+          arriba: textosCelda.get(`${bloque.tabla}:${bloque.fila - 1}:${bloque.celda}`) || '',
+        }
         : { anterior };
 
       // Un párrafo con marcadores aporta un candidato por patrón de relleno
@@ -258,7 +258,7 @@ function estructuraDocx(archivosZip, rutas) {
   return { archivos, candidatos };
 }
 
-/** Número de columna (1-based) de una referencia tipo B4. */
+// Número de columna (1-based) de una referencia tipo B4.
 export function columnaDe(ref) {
   const letras = ref.match(/^[A-Z]+/)[0];
   let numero = 0;
@@ -266,12 +266,12 @@ export function columnaDe(ref) {
   return numero;
 }
 
-/** Número de fila (1-based) de una referencia tipo B4. */
+// Número de fila (1-based) de una referencia tipo B4.
 export function filaDe(ref) {
   return Number(ref.match(/\d+$/)[0]);
 }
 
-/** Construye una referencia tipo B4 a partir de fila y columna (1-based). */
+// Construye una referencia tipo B4 a partir de fila y columna (1-based).
 export function refDe(fila, columna) {
   let letras = '';
   let resto = columna;
@@ -283,7 +283,7 @@ export function refDe(fila, columna) {
   return `${letras}${fila}`;
 }
 
-/** Enumera las hojas de un libro con su nombre y ruta XML dentro del zip. */
+// Enumera las hojas de un libro con su nombre y ruta XML dentro del zip.
 export function listarHojas(archivosZip) {
   const hojas = [];
   const workbook = strFromU8(archivosZip['xl/workbook.xml'] || new Uint8Array());
@@ -308,7 +308,7 @@ export function listarHojas(archivosZip) {
   return hojas.map((hoja) => ({ nombre: hoja.nombre, archivo: porRid.get(hoja.rid) || null }));
 }
 
-/** Textos compartidos de un libro (xl/sharedStrings.xml). */
+// Textos compartidos de un libro (xl/sharedStrings.xml).
 function textosCompartidos(archivosZip) {
   const contenido = archivosZip['xl/sharedStrings.xml'];
   if (!contenido) return [];
@@ -316,7 +316,7 @@ function textosCompartidos(archivosZip) {
   return [...xml.matchAll(/<si>[\s\S]*?<\/si>/g)].map((si) => textoDeNodos(si[0], 't'));
 }
 
-/** Texto visible de una celda; null si no tiene valor (celda vacía). */
+// Texto visible de una celda; null si no tiene valor (celda vacía).
 function textoDeCelda(celda, compartidos) {
   const tipo = (celda.match(/\bt="([^"]+)"/) || [])[1];
   if (tipo === 'inlineStr') return textoDeNodos(celda, 't');
@@ -326,7 +326,7 @@ function textoDeCelda(celda, compartidos) {
   return decodificarXml(valor);
 }
 
-/** Celdas de continuación de rangos combinados (mergeCell): no son diligenciables. */
+// Celdas de continuación de rangos combinados (mergeCell): no son diligenciables.
 function celdasContinuasDeFusion(xml) {
   const continuas = new Set();
   for (const fusion of xml.matchAll(/<mergeCell\b[^>]*>/g)) {
@@ -343,7 +343,7 @@ function celdasContinuasDeFusion(xml) {
   return continuas;
 }
 
-/** Estructura de un .xlsx: hojas, celdas con texto y celdas vacías candidatas. */
+// Estructura de un .xlsx: hojas, celdas con texto y celdas vacías candidatas.
 function estructuraXlsx(archivosZip) {
   const hojas = [];
   const candidatos = [];

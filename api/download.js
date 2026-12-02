@@ -5,13 +5,13 @@ import { obtenerMapa } from './mapeo.js';
 import { diligenciar } from './motor.js';
 import { ESQUEMA_DATOS } from './esquema-datos.js';
 
-/** MIME por extensión de plantilla, para respuestas leídas del caché local. */
+// MIME por extensión de plantilla, para respuestas leídas del caché local.
 const MIME_PLANTILLAS = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-/** Extrae el nombre de archivo de una cabecera Content-Disposition. */
+// Extrae el nombre de archivo de una cabecera Content-Disposition.
 function nombreDesdeDisposition(contentDisposition) {
   if (!contentDisposition) return null;
   const coincidencia = contentDisposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';\n]+)["']?/i);

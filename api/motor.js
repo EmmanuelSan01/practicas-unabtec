@@ -2,12 +2,12 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { enumerarParrafos, rutasDocx, listarHojas, filaDe, columnaDe } from './extractor.js';
 import { CATALOGOS_POR_RUTA } from './esquema-datos.js';
 
-/** Escapa los caracteres que no pueden ir sueltos en el texto de un XML. */
+// Escapa los caracteres que no pueden ir sueltos en el texto de un XML.
 function escaparXml(texto) {
   return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Contenido de texto decodificado de un nodo <w:t>. */
+// Contenido de texto decodificado de un nodo <w:t>.
 function decodificarTexto(nodo) {
   const crudo = (nodo.match(/^<w:t[^>]*>([\s\S]*)<\/w:t>$/) || [])[1] || '';
   return crudo
@@ -18,18 +18,18 @@ function decodificarTexto(nodo) {
     .replace(/&amp;/g, '&');
 }
 
-/** Atributos de un nodo <w:t>, garantizando xml:space="preserve". */
+// Atributos de un nodo <w:t>, garantizando xml:space="preserve".
 function atributosDeTexto(nodo) {
   const attrs = (nodo.match(/^<w:t([^>]*)>/) || [])[1] || '';
   return /xml:space=/.test(attrs) ? attrs : `${attrs} xml:space="preserve"`;
 }
 
-/** Resuelve una ruta de puntos (ej.: estudiante.nombre) sobre el objeto datos. */
+// Resuelve una ruta de puntos (ej.: estudiante.nombre) sobre el objeto datos.
 function resolverRuta(datos, ruta) {
   return ruta.split('.').reduce((obj, clave) => (obj == null ? undefined : obj[clave]), datos);
 }
 
-/** Aplica una transformación del menú cerrado al valor resuelto. */
+// Aplica una transformación del menú cerrado al valor resuelto.
 function aplicarTransformacion(crudo, transformacion, ruta) {
   switch (transformacion) {
     case 'mayusculas':
@@ -72,7 +72,7 @@ function aplicarTransformacion(crudo, transformacion, ruta) {
   }
 }
 
-/** Resuelve una entrada del mapa contra los datos; null si no hay valor. */
+// Resuelve una entrada del mapa contra los datos; null si no hay valor.
 function resolverValor(entrada, datos) {
   const crudo = resolverRuta(datos, entrada.ruta);
   if (crudo === null || crudo === undefined || crudo === '') return null;
@@ -83,7 +83,7 @@ function resolverValor(entrada, datos) {
 // DOCX: escritura de párrafos
 // ==========================================
 
-/** Escribe el valor en el primer <w:t> del párrafo, o crea run/texto si no hay. */
+// Escribe el valor en el primer <w:t> del párrafo, o crea run/texto si no hay.
 function escribirEnParrafo(fragmento, valor) {
   // Párrafo autocontenido <w:p .../>: se expande con un run nuevo.
   if (/^<w:p\b[^>]*\/>$/.test(fragmento)) {
@@ -104,7 +104,7 @@ function escribirEnParrafo(fragmento, valor) {
   return fragmento.replace(/<\/w:p>$/, () => `<w:r><w:t xml:space="preserve">${valor}</w:t></w:r></w:p>`);
 }
 
-/** Escribe en una línea de relleno (etiqueta + ____) conservando la etiqueta. */
+// Escribe en una línea de relleno (etiqueta + ___) conservando la etiqueta.
 function escribirLinea(fragmento, valor) {
   const nodos = fragmento.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g) || [];
   for (let i = nodos.length - 1; i >= 0; i -= 1) {
@@ -155,7 +155,7 @@ function escribirMarcador(fragmento, patron, valor) {
   return salida;
 }
 
-/** Escribe en un párrafo de pura línea (____), limpiando todos los <w:t>. */
+// Escribe en un párrafo de pura línea (____), limpiando todos los <w:t>.
 function escribirRaya(fragmento, valor) {
   const nodos = fragmento.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g) || [];
   if (!nodos.length) return escribirEnParrafo(fragmento, valor);
@@ -169,14 +169,14 @@ function escribirRaya(fragmento, valor) {
   return salida;
 }
 
-/** Descompone un objetivo docx: "archivo:indice" o "archivo:indice#marcador". */
+// Descompone un objetivo docx: "archivo:indice" o "archivo:indice#marcador".
 function parsearObjetivoDocx(objetivo) {
   const coincide = objetivo.match(/^([A-Za-z0-9_-]+):(\d+)(?:#(\d+))?$/);
   if (!coincide) return null;
   return { nombre: coincide[1], indice: Number(coincide[2]), numero: Number(coincide[3] || 1) };
 }
 
-/** Escribe un valor en un párrafo según su clasificación y número de marcador. */
+// Escribe un valor en un párrafo según su clasificación y número de marcador.
 function escribirEnBloque(fragmento, bloque, numero, valor) {
   const escapado = escaparXml(valor);
   if (bloque.clasificacion === 'marcador') {
@@ -187,7 +187,7 @@ function escribirEnBloque(fragmento, bloque, numero, valor) {
   return escribirEnParrafo(fragmento, escapado);
 }
 
-/** Diligencia un .docx según las escrituras agrupadas por id (archivo:indice#n). */
+// Diligencia un .docx según las escrituras agrupadas por id (archivo:indice#n).
 function diligenciarDocx(buffer, escrituras) {
   const archivosZip = unzipSync(new Uint8Array(buffer));
 
@@ -244,7 +244,7 @@ function diligenciarDocx(buffer, escrituras) {
 // XLSX: escritura de celdas
 // ==========================================
 
-/** Sustituye o inserta una celda, conservando su estilo y sin tocar fórmulas. */
+// Sustituye o inserta una celda, conservando su estilo y sin tocar fórmulas.
 function escribirCelda(xml, ref, valor, esNumero) {
   const regexCelda = new RegExp(`<c\\b[^>]*\\br="${ref}"[^>]*(?:/>|>[\\s\\S]*?</c>)`);
   const existente = regexCelda.exec(xml);
@@ -266,7 +266,7 @@ function escribirCelda(xml, ref, valor, esNumero) {
   return insertarCelda(xml, ref, valor, esNumero);
 }
 
-/** Inserta una celda inexistente en la fila y posición de columna correctas. */
+// Inserta una celda inexistente en la fila y posición de columna correctas.
 function insertarCelda(xml, ref, valor, esNumero) {
   const fila = filaDe(ref);
   const nodo = esNumero
@@ -318,7 +318,7 @@ function insertarCelda(xml, ref, valor, esNumero) {
   throw new Error(`La hoja no tiene sheetData donde insertar la celda ${ref}.`);
 }
 
-/** Diligencia un .xlsx según las escrituras agrupadas por id (hojaN!Ref). */
+// Diligencia un .xlsx según las escrituras agrupadas por id (hojaN!Ref).
 function diligenciarXlsx(buffer, escrituras) {
   const archivosZip = unzipSync(new Uint8Array(buffer));
   const hojas = listarHojas(archivosZip);

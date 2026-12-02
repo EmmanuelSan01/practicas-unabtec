@@ -10,10 +10,10 @@ const RUTA_CACHE = path.join(process.cwd(), 'cache-attids.json');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-/** Extensiones que el servicio sabe interpretar y diligenciar. */
+//Extensiones que el servicio sabe interpretar y diligenciar.
 export const EXTENSIONES_VALIDAS = ['.docx', '.xlsx'];
 
-/** Diccionario de respaldo para deducir extensiones desde tipos MIME. */
+// Diccionario de respaldo para deducir extensiones desde tipos MIME.
 export const MIME_TO_EXT = {
   'application/pdf': '.pdf',
   'application/msword': '.doc',
@@ -25,7 +25,7 @@ export const MIME_TO_EXT = {
   'text/plain': '.txt',
 };
 
-/** Fecha local del servidor en formato YYYY-MM-DD. */
+// Fecha local del servidor en formato YYYY-MM-DD.
 function fechaHoy() {
   const hoy = new Date();
   const mes = String(hoy.getMonth() + 1).padStart(2, '0');
@@ -33,7 +33,7 @@ function fechaHoy() {
   return `${hoy.getFullYear()}-${mes}-${dia}`;
 }
 
-/** Carga la caché; si no existe o está corrupta, devuelve un objeto vacío. */
+// Carga la caché; si no existe o está corrupta, devuelve un objeto vacío.
 async function cargarCache() {
   try {
     return JSON.parse(await fs.readFile(RUTA_CACHE, 'utf8'));
@@ -42,10 +42,10 @@ async function cargarCache() {
   }
 }
 
-/** Cola para serializar actualizaciones de la caché en este proceso. */
+// Cola para serializar actualizaciones de la caché en este proceso.
 let colaCache = Promise.resolve();
 
-/** Guarda la caché en disco de forma atómica (archivo temporal + rename). */
+// Guarda la caché en disco de forma atómica (archivo temporal + rename).
 async function guardarCache(cache) {
   const rutaTmp = `${RUTA_CACHE}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
   try {
@@ -239,7 +239,7 @@ export function respuestaEsDocumento(archivo) {
   return !inicio.startsWith('<');
 }
 
-/** Deduce la extensión del nombre del archivo o, en su defecto, del MIME. */
+// Deduce la extensión del nombre del archivo o, en su defecto, del MIME.
 function extensionDesde(nombre, contentType) {
   const porNombre = nombre ? nombre.match(/\.[a-z0-9]+$/i) : null;
   if (porNombre) return porNombre[0].toLowerCase();
@@ -247,7 +247,7 @@ function extensionDesde(nombre, contentType) {
   return MIME_TO_EXT[mime] || '';
 }
 
-/** Entrada de la caché diaria vigente hoy para un código, o null. */
+// Entrada de la caché diaria vigente hoy para un código, o null.
 async function entradaDelDia(codigo, hoy) {
   const cache = await cargarCache();
   const entrada = cache[codigo];
@@ -255,7 +255,7 @@ async function entradaDelDia(codigo, hoy) {
   return entrada;
 }
 
-/** Valida que la plantilla sea diligenciable y completa su extensión. */
+// Valida que la plantilla sea diligenciable y completa su extensión.
 function conExtensionValida(codigo, resultado) {
   const extension = extensionDesde(resultado.nombre, resultado.contentType);
   if (!EXTENSIONES_VALIDAS.includes(extension)) {

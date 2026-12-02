@@ -1,7 +1,7 @@
-import * as plantillas from './plantillas.js';
 import dedent from 'dedent';
+import * as plantillas from './plantillas.js';
 
-/** Menú cerrado de transformaciones que el modelo puede elegir. */
+// Menú cerrado de transformaciones que el modelo puede elegir.
 const TRANSFORMACIONES = ['ninguna', 'mayusculas', 'minusculas', 'fecha', 'fechaLarga', 'pesos', 'numero', 'si_no', 'x', 'lista', 'jornada', 'catalogo'];
 
 /** Generaciones en curso, para que N solicitudes simultáneas de un mismo
@@ -27,7 +27,7 @@ const PROMPT_SISTEMA = dedent`
   Responde únicamente JSON conforme al esquema indicado.
 `;
 
-/** Todas las rutas del esquema en notación de puntos (entidad.campo). */
+// Todas las rutas del esquema en notación de puntos (entidad.campo).
 function rutasDelEsquema(esquema) {
   const rutas = [];
   for (const [entidad, definicion] of Object.entries(esquema)) {
@@ -36,7 +36,7 @@ function rutasDelEsquema(esquema) {
   return rutas;
 }
 
-/** Depura la respuesta de la IA contra ids, rutas y transformaciones válidas. */
+// Depura la respuesta de la IA contra ids, rutas y transformaciones válidas.
 function validarEntradas(brutas, idsCandidatos, rutas) {
   const validas = [];
   const vistos = new Set();
@@ -65,7 +65,7 @@ function validarEntradas(brutas, idsCandidatos, rutas) {
   return validas;
 }
 
-/** Llama a la IA con salida estructurada y persiste el mapa resultante. */
+// Llama a la IA con salida estructurada y persiste el mapa resultante.
 async function generarMapa(attId, { codigo, version, estructura, esquema, rutas }) {
   const idsCandidatos = new Set(estructura.candidatos.map((c) => c.id));
   const mapaVacio = {

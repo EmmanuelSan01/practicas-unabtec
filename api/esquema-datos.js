@@ -5,7 +5,7 @@
  * máquina, porque el mapeo se hace sobre nombres y descripciones.
  */
 
-/** Catálogos cerrados del frontend (espejo de TIPOS_DOCUMENTO y NIVELES_RIESGO de js/script.js). */
+// Catálogos cerrados del frontend (espejo de TIPOS_DOCUMENTO y NIVELES_RIESGO de js/script.js).
 export const CATALOGOS = {
   tipoDocumento: {
     CC: 'Cédula de Ciudadanía',
@@ -25,7 +25,7 @@ export const CATALOGOS = {
   },
 };
 
-/** Rutas que usan la transformación «catalogo» para convertir código en etiqueta. */
+// Rutas que usan la transformación «catalogo» para convertir código en etiqueta.
 export const CATALOGOS_POR_RUTA = {
   'estudiante.tipoDocumento': CATALOGOS.tipoDocumento,
   'empresa.representanteLegalTipoDocumento': CATALOGOS.tipoDocumento,
@@ -33,7 +33,7 @@ export const CATALOGOS_POR_RUTA = {
   'practica.nivelRiesgo': CATALOGOS.nivelRiesgo,
 };
 
-/** Inventario de campos por entidad, con tipo y descripción de una línea. */
+// Inventario de campos por entidad, con tipo y descripción de una línea.
 export const ESQUEMA_DATOS = {
   estudiante: {
     descripcion: 'Datos personales del estudiante que realiza la práctica.',

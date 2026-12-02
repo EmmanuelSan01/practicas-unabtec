@@ -202,12 +202,14 @@ function parsearPesos(valor) {
  *  los espacios internos. Se usa para los valores del datalist de estudiantes. */
 function normalizarTexto(texto) {
   return String(texto)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, (marca) => (marca === '\u0303' ? marca : ''))
-    .normalize('NFC')
+    .replace(/[\u2018\u2019\u201A\u201B\u02BC\u2032]/g, "'")
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-")
+    .normalize("NFD")
+    .replace(/[\u0300-\u0302\u0304-\u036f]/g, "")
+    .normalize("NFC")
     .toUpperCase()
     .trim()
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, " ");
 }
 
 /**
