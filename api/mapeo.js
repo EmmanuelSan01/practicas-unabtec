@@ -154,11 +154,17 @@ function normalizarEntrada(item) {
 /** Normaliza y depura la respuesta de la IA contra ids, rutas y transformaciones válidas. */
 function validarEntradas(brutas, idsCandidatos, rutasValidas) {
   const validas = [];
+  const descartadas = [];
   const vistos = new Set();
 
   for (const item of brutas) {
     const entrada = normalizarEntrada(item);
-    if (!entrada) continue;
+    if (!entrada) {
+      const descarte = 'formato de entrada inválido (se esperaba tupla de 3 elementos u objeto)';
+      console.warn(`[mapa] Se descarta entrada: ${descarte}.`);
+      descartadas.push(descarte);
+      continue;
+    }
 
     const { objetivo, ruta, transformacion } = entrada;
     let descarte = null;
@@ -169,25 +175,56 @@ function validarEntradas(brutas, idsCandidatos, rutasValidas) {
 
     if (descarte) {
       console.warn(`[mapa] Se descarta '${objetivo}': ${descarte}.`);
+      descartadas.push(`'${objetivo}': ${descarte}`);
       continue;
     }
     vistos.add(objetivo);
     validas.push({ objetivo, ruta, transformacion });
   }
-  return validas;
+  return { validas, descartadas };
 }
 
-/** Devuelve el motivo por el que el mapa es sospechoso (sobre-mapeo) o null si es sano. */
-function sanidadMapa(entradas, totalCandidatos) {
+/** Devuelve el diagnóstico del mapa si tiene entradas descartadas o sobre-mapeo, o null si es válido y sano. */
+function sanidadMapa(entradas, totalCandidatos, descartadas = []) {
+  const problemas = [];
+  const instrucciones = [];
+
+  if (descartadas.length > 0) {
+    const muestra = descartadas.slice(0, 10).join('; ');
+    const extra = descartadas.length > 10 ? ` (+${descartadas.length - 10} más)` : '';
+    const detalle = `${descartadas.length} entrada(s) inválida(s) descartada(s): ${muestra}${extra}`;
+    problemas.push(detalle);
+    instrucciones.push(
+      `Tu respuesta anterior tuvo ${detalle}. Corrige esas entradas usando únicamente ids de candidatos existentes (sin duplicados), rutas válidas del esquema y transformaciones permitidas.`
+    );
+  }
+
+  let sobreMapeo = null;
   if (totalCandidatos >= MIN_CANDIDATOS_PARA_COBERTURA && entradas.length > totalCandidatos * COBERTURA_MAXIMA) {
-    return `cubre ${entradas.length} de ${totalCandidatos} candidatos (más del ${COBERTURA_MAXIMA * 100}%)`;
+    sobreMapeo = `cubre ${entradas.length} de ${totalCandidatos} candidatos (más del ${COBERTURA_MAXIMA * 100}%)`;
+  } else {
+    const porRuta = new Map();
+    for (const { ruta } of entradas) porRuta.set(ruta, (porRuta.get(ruta) || 0) + 1);
+    for (const [ruta, veces] of porRuta) {
+      if (veces > MAX_REPETICIONES_POR_RUTA) {
+        sobreMapeo = `repite la ruta '${ruta}' ${veces} veces`;
+        break;
+      }
+    }
   }
-  const porRuta = new Map();
-  for (const { ruta } of entradas) porRuta.set(ruta, (porRuta.get(ruta) || 0) + 1);
-  for (const [ruta, veces] of porRuta) {
-    if (veces > MAX_REPETICIONES_POR_RUTA) return `repite la ruta '${ruta}' ${veces} veces`;
+
+  if (sobreMapeo) {
+    problemas.push(`sobre-mapeo (${sobreMapeo})`);
+    instrucciones.push(
+      `Tu respuesta anterior ${sobreMapeo}: eso es sobre-mapeo. Mapea solo los espacios cuya etiqueta vecina identifique un campo del esquema, una vez cada uno; omite espaciado, tablas repetitivas y texto libre.`
+    );
   }
-  return null;
+
+  if (!problemas.length) return null;
+  return {
+    motivo: problemas.join(' y '),
+    retroalimentacion: instrucciones.join(' '),
+  };
 }
 
 // ==========================================
@@ -375,13 +412,13 @@ async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, d
       continue;
     }
 
-    const entradas = validarEntradas(brutas, idsCandidatos, rutasValidas);
-    const insania = sanidadMapa(entradas, candidatos.length);
-    if (!insania) return entradas;
+    const { validas, descartadas } = validarEntradas(brutas, idsCandidatos, rutasValidas);
+    const diagnostico = sanidadMapa(validas, candidatos.length, descartadas);
+    if (!diagnostico) return validas;
 
     if (esUltimo) {
       throw crearError(
-        `El mapa generado para '${codigo}' ${insania}: es sobre-mapeo del modelo. ` +
+        `El mapa generado para '${codigo}' fue rechazado (${diagnostico.motivo}). ` +
         `No se guardó nada y el documento no se modificó. Reintenta (el modelo varía entre corridas) o curar cache-plantillas/${attId}/mapa.json a mano.`,
         502
       );
@@ -391,10 +428,10 @@ async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, d
       ...mensajes,
       {
         role: 'user',
-        content: `Tu respuesta anterior ${insania}: eso es sobre-mapeo. Mapea solo los espacios cuya etiqueta vecina identifique un campo del esquema, una vez cada uno; omite espaciado, tablas repetitivas y texto libre.`,
+        content: diagnostico.retroalimentacion,
       },
     ];
-    console.warn(`[mapa] ${codigo}: el mapa ${insania}; se reintenta con retroalimentación.`);
+    console.warn(`[mapa] ${codigo}: mapa rechazado (${diagnostico.motivo}); se reintenta con retroalimentación.`);
   }
 }
 
