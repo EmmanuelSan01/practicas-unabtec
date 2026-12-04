@@ -171,6 +171,10 @@
         <div class="tabla-cabecera">
           <h3>Estudiantes registrados</h3>
           <span class="badge" id="badge-estudiantes">0</span>
+          <button type="button" class="btn-secundario btn-tabla" id="cargar-estudiante" title="Cargar estudiantes desde un archivo .xlsx o .csv">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Cargar datos
+          </button>
         </div>
         <div class="tabla-scroll">
           <table class="tabla">
@@ -297,6 +301,10 @@
         <div class="tabla-cabecera">
           <h3>Empresas registradas</h3>
           <span class="badge" id="badge-empresas">0</span>
+          <button type="button" class="btn-secundario btn-tabla" id="cargar-empresa" title="Cargar empresas desde un archivo .xlsx o .csv">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Cargar datos
+          </button>
         </div>
         <div class="tabla-scroll">
           <table class="tabla">
@@ -645,6 +653,28 @@
       <div class="modal-acciones">
         <button type="button" class="btn-secundario" id="modal-documentos-cancelar">Cerrar</button>
         <button type="button" class="btn-primario" id="modal-documentos-descargar" disabled>Descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-fondo oculto" id="modal-importar-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-importar-titulo">
+    <div class="modal modal-importar">
+      <h3 id="modal-importar-titulo">Cargar datos</h3>
+      <p class="modal-subtitulo" id="modal-importar-subtitulo"></p>
+      <label class="importar-zona" id="importar-zona" for="importar-archivo" tabindex="0">
+        <input type="file" id="importar-archivo" accept=".csv,.xls,.xlsx" hidden>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span id="importar-zona-texto">Haga clic para seleccionar un archivo .xlsx o .csv</span>
+      </label>
+      <p class="importar-aviso oculto" id="importar-aviso"></p>
+      <p class="importar-ayuda">
+        La primera fila del archivo debe conservar los encabezados de la plantilla. Se omiten los
+        registros que ya existan (mismo ID estudiantil o NIT) y las filas con datos inválidos.
+        El formato .xls (Excel 97-2003) no está soportado: guárdelo como .xlsx o .csv.
+      </p>
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" id="modal-importar-cancelar">Cancelar</button>
+        <button type="button" class="btn-primario" id="modal-importar-confirmar" disabled>Cargar</button>
       </div>
     </div>
   </div>

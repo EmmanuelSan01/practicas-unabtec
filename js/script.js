@@ -1389,6 +1389,652 @@ function configurarModalDocumentos() {
 }
 
 /* ------------------------------------------------------------
+   8c. Carga de datos desde archivos (estudiantes y empresas)
+   ------------------------------------------------------------ */
+
+/** Plantillas de importación por entidad: columnas de los archivos que se
+ *  entregan a los coordinadores (docs/ conserva los ejemplos reales). El
+ *  emparejamiento con el archivo es por encabezado normalizado — no por
+ *  posición —, así las columnas extra («Marca temporal», «Columna 14») se
+ *  ignoran y un reordenamiento no rompe la importación. */
+const IMPORTACIONES = {
+  estudiantes: {
+    titulo: 'Cargar estudiantes',
+    descripcion: 'Respuestas del formulario «Datos del Estudiante» (exportación de Google Forms en .xlsx o .csv).',
+    columnas: [
+      { encabezado: 'Nombre completo', campo: 'nombre' },
+      { encabezado: 'Tipo de documento', campo: 'tipoDocumento', transformacion: 'tipoDocumento' },
+      { encabezado: 'Número de documento', campo: 'numeroDocumento' },
+      { encabezado: 'Lugar de expedición del documento', campo: 'lugarExpedicion' },
+      { encabezado: 'Fecha de nacimiento', campo: 'fechaNacimiento', transformacion: 'fecha' },
+      { encabezado: 'ID estudiantil', campo: 'idEstudiantil' },
+      { encabezado: 'Cohorte', campo: 'cohorte' },
+      { encabezado: 'Semestre', campo: 'semestre', transformacion: 'semestre' },
+      { encabezado: 'Número de teléfono', campo: 'telefono' },
+      { encabezado: 'Correo electrónico institucional', campo: 'correo' },
+      { encabezado: 'EPS', campo: 'eps' },
+      { encabezado: 'Nombre completo del contacto', campo: 'contactoEmergenciaNombre' },
+      { encabezado: 'Número de teléfono del contacto', campo: 'contactoEmergenciaTelefono' },
+    ],
+  },
+  empresas: {
+    titulo: 'Cargar empresas',
+    descripcion: 'Información de los escenarios de práctica (plantilla «info TDS» en .xlsx o .csv).',
+    columnas: [
+      { encabezado: 'EMPRESA', campo: 'nombre' },
+      { encabezado: 'NIT', campo: 'nit' },
+      { encabezado: 'SECTOR ECONÓMICO', campo: 'sectorEconomico' },
+      { encabezado: 'DIRECCIÓN', campo: 'direccion' },
+      { encabezado: 'JORNADA', campo: 'jornada' },
+      { encabezado: 'NOMBRE REPRESENTANTE LEGAL', campo: 'representanteLegalNombre' },
+      { encabezado: 'TIPO DE DOCUMENTO REPRESENTANTE LEGAL', campo: 'representanteLegalTipoDocumento', transformacion: 'tipoDocumento' },
+      { encabezado: 'NÚMERO DE DOCUMENTO REPRESENTANTE LEGAL', campo: 'representanteLegalNumeroDocumento' },
+    ],
+  },
+};
+
+/** Código de tipo de documento a partir de su etiqueta («Cédula de Ciudadanía» → CC). */
+const CODIGO_POR_TIPO = new Map(
+  Object.entries(TIPOS_DOCUMENTO).map(([codigo, etiqueta]) => [normalizarTexto(etiqueta), codigo])
+);
+
+/** Semestre en palabras («Segundo») a número, como llega en las respuestas del formulario. */
+const NUMERO_POR_SEMESTRE = {
+  PRIMERO: 1,
+  SEGUNDO: 2,
+  TERCERO: 3,
+  CUARTO: 4,
+  QUINTO: 5,
+  SEXTO: 6,
+  SEPTIMO: 7,
+  OCTAVO: 8,
+  NOVENO: 9,
+  DECIMO: 10,
+};
+
+const NS_XLSX = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+/* ---------- Lectura de CSV ---------- */
+
+/** Decodifica los bytes de un CSV respetando el BOM (UTF-8 y UTF-16) con
+ *  respaldo a Windows-1252, como lo hacen los exports de Google y Excel. */
+function decodificarCsv(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return new TextDecoder().decode(bytes.subarray(3));
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** Parser CSV de un solo carácter de estado: soporta comillas, comas y
+ *  saltos de línea dentro de valores (los exports de Google los usan). */
+function parsearCsv(texto) {
+  const filas = [];
+  let fila = [];
+  let valor = '';
+  let entreComillas = false;
+
+  for (let i = 0; i < texto.length; i += 1) {
+    const caracter = texto.charAt(i);
+    if (entreComillas) {
+      if (caracter === '"') {
+        if (texto.charAt(i + 1) === '"') {
+          valor += '"';
+          i += 1;
+        } else {
+          entreComillas = false;
+        }
+      } else {
+        valor += caracter;
+      }
+      continue;
+    }
+    if (caracter === '"' && valor === '') {
+      entreComillas = true;
+      continue;
+    }
+    if (caracter === ',') {
+      fila.push(valor);
+      valor = '';
+      continue;
+    }
+    if (caracter === '\n') {
+      fila.push(valor);
+      filas.push(fila);
+      fila = [];
+      valor = '';
+      continue;
+    }
+    if (caracter === '\r') continue;
+    valor += caracter;
+  }
+  if (valor !== '' || fila.length > 0) {
+    fila.push(valor);
+    filas.push(fila);
+  }
+  return filas;
+}
+
+/* ---------- Lectura de XLSX (OOXML, sin dependencias) ---------- */
+
+/** Parsea el XML de una parte del .xlsx; lanza si está dañado. */
+function parsearXmlXlsx(bytes) {
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length > 0) {
+    throw new Error('el XML interno del archivo está dañado.');
+  }
+  return doc;
+}
+
+/** Descomprime un ZIP en memoria: lee el directorio central desde el EOCD y
+ *  extrae los datos de cada cabecera local (stored o deflate crudo). */
+async function descomprimirZip(buffer) {
+  const vista = new DataView(buffer);
+  let eocd = -1;
+  const minimo = Math.max(0, buffer.byteLength - 22 - 0xffff);
+  for (let i = buffer.byteLength - 22; i >= minimo; i -= 1) {
+    if (vista.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) throw new Error('no es un archivo .xlsx válido (firma ZIP no encontrada).');
+
+  const archivos = {};
+  const total = vista.getUint16(eocd + 10, true);
+  let cursor = vista.getUint32(eocd + 16, true);
+
+  for (let n = 0; n < total; n += 1) {
+    if (cursor + 46 > buffer.byteLength || vista.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error('el ZIP del archivo está dañado (directorio central inválido).');
+    }
+    const metodo = vista.getUint16(cursor + 10, true);
+    const tamComprimido = vista.getUint32(cursor + 20, true);
+    const lenNombre = vista.getUint16(cursor + 28, true);
+    const lenExtra = vista.getUint16(cursor + 30, true);
+    const lenComentario = vista.getUint16(cursor + 32, true);
+    const offsetLocal = vista.getUint32(cursor + 42, true);
+    const nombre = new TextDecoder().decode(new Uint8Array(buffer, cursor + 46, lenNombre));
+
+    if (offsetLocal + 30 > buffer.byteLength || vista.getUint32(offsetLocal, true) !== 0x04034b50) {
+      throw new Error('el ZIP del archivo está dañado (cabecera local inválida).');
+    }
+    const lenNombreLocal = vista.getUint16(offsetLocal + 26, true);
+    const lenExtraLocal = vista.getUint16(offsetLocal + 28, true);
+    const inicio = offsetLocal + 30 + lenNombreLocal + lenExtraLocal;
+    if (inicio + tamComprimido > buffer.byteLength) {
+      throw new Error('el ZIP del archivo está dañado (datos truncados).');
+    }
+    const comprimidos = new Uint8Array(buffer, inicio, tamComprimido);
+    archivos[nombre] = metodo === 0 ? comprimidos : await inflarDeflate(comprimidos);
+    cursor += 46 + lenNombre + lenExtra + lenComentario;
+  }
+  return archivos;
+}
+
+/** Descomprime datos deflate crudos (método 8 del ZIP) con la API del navegador. */
+async function inflarDeflate(bytes) {
+  const flujo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(flujo).arrayBuffer());
+}
+
+/** Índice 0-based de la columna a partir de la referencia de celda (B4 → 1). */
+function indiceDeColumna(ref) {
+  const letras = String(ref || '').match(/^[A-Z]+/);
+  if (!letras) return -1;
+  let numero = 0;
+  for (const letra of letras[0]) numero = numero * 26 + (letra.charCodeAt(0) - 64);
+  return numero - 1;
+}
+
+/** Texto visible de una celda: cadena compartida, inline string o valor directo. */
+function textoDeCeldaXlsx(celda, compartidos) {
+  const tipo = celda.getAttribute('t');
+  if (tipo === 'inlineStr') {
+    return [...celda.getElementsByTagNameNS(NS_XLSX, 't')].map((t) => t.textContent).join('');
+  }
+  const v = celda.getElementsByTagNameNS(NS_XLSX, 'v')[0];
+  if (!v) return '';
+  if (tipo === 's') return compartidos[Number(v.textContent)] ?? '';
+  return v.textContent ?? '';
+}
+
+/** Lee la primera hoja de un .xlsx y la devuelve como filas de texto. */
+async function leerXlsx(buffer) {
+  const archivos = await descomprimirZip(buffer);
+  if (!archivos['xl/workbook.xml']) throw new Error('no es un archivo .xlsx válido (falta el libro).');
+
+  const compartidos = [];
+  if (archivos['xl/sharedStrings.xml']) {
+    for (const si of parsearXmlXlsx(archivos['xl/sharedStrings.xml']).getElementsByTagNameNS(NS_XLSX, 'si')) {
+      compartidos.push([...si.getElementsByTagNameNS(NS_XLSX, 't')].map((t) => t.textContent).join(''));
+    }
+  }
+
+  const relaciones = new Map();
+  if (archivos['xl/_rels/workbook.xml.rels']) {
+    for (const rel of parsearXmlXlsx(archivos['xl/_rels/workbook.xml.rels']).getElementsByTagNameNS('*', 'Relationship')) {
+      relaciones.set(rel.getAttribute('Id'), rel.getAttribute('Target'));
+    }
+  }
+
+  const hojas = [...parsearXmlXlsx(archivos['xl/workbook.xml']).getElementsByTagNameNS(NS_XLSX, 'sheet')];
+  if (!hojas.length) throw new Error('el archivo .xlsx no tiene hojas.');
+
+  let ruta = relaciones.get(hojas[0].getAttribute('r:id')) || '';
+  if (!ruta) throw new Error('no se pudo ubicar la hoja del archivo .xlsx.');
+  ruta = ruta.replace(/^\//, '');
+  if (!ruta.startsWith('xl/')) ruta = `xl/${ruta}`;
+  if (!archivos[ruta]) throw new Error('no se pudo leer la hoja del archivo .xlsx.');
+
+  const filas = [];
+  for (const fila of parsearXmlXlsx(archivos[ruta]).getElementsByTagNameNS(NS_XLSX, 'row')) {
+    const celdas = [];
+    let secuencial = 0;
+    for (const celda of fila.getElementsByTagNameNS(NS_XLSX, 'c')) {
+      const indice = indiceDeColumna(celda.getAttribute('r'));
+      celdas[indice >= 0 ? indice : secuencial] = textoDeCeldaXlsx(celda, compartidos);
+      secuencial += 1;
+    }
+    filas.push(celdas.map((celda) => celda ?? ''));
+  }
+  return filas;
+}
+
+/* ---------- Transformaciones de valores importados ---------- */
+
+/** Convierte una fecha de importación a ISO (YYYY-MM-DD): acepta el número
+ *  serie de Excel, «D/M/AAAA» (con o sin ceros) y una fecha ISO directa. */
+function fechaImportada(texto) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) return texto;
+  if (/^\d+(\.\d+)?$/.test(texto)) return fechaDesdeSerialExcel(Number(texto));
+  const manual = texto.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+  if (manual) {
+    const dia = manual[1].padStart(2, '0');
+    const mes = manual[2].padStart(2, '0');
+    return `${manual[3]}-${mes}-${dia}`;
+  }
+  return null;
+}
+
+/** Fecha ISO a partir del número serie de Excel (época 1899-12-30). */
+function fechaDesdeSerialExcel(serial) {
+  const dias = Math.floor(serial);
+  // Desde 61 evita el 29/2/1900 ficticio de Excel; el tope cubre hasta 9999.
+  if (!Number.isFinite(dias) || dias < 61 || dias > 2958465) return null;
+  const fecha = new Date(Date.UTC(1899, 11, 30) + dias * 86400000);
+  return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, '0')}-${String(fecha.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** Aplica la transformación de una columna de la plantilla al valor crudo.
+ *  @returns {string|number|null} valor listo para REGLAS; null si está vacío
+ *   o undefined si el valor no se pudo transformar (fila rechazada). */
+function transformarValorImportado(transformacion, texto) {
+  switch (transformacion) {
+    case 'tipoDocumento': {
+      const clave = normalizarTexto(texto);
+      if (CODIGO_POR_TIPO.has(clave)) return CODIGO_POR_TIPO.get(clave);
+      if (TIPOS_DOCUMENTO[clave]) return clave;
+      return undefined;
+    }
+    case 'semestre': {
+      if (/^\d{1,2}$/.test(texto)) return Number(texto);
+      return NUMERO_POR_SEMESTRE[normalizarTexto(texto)] ?? undefined;
+    }
+    case 'fecha': {
+      const iso = fechaImportada(texto);
+      return iso === null ? undefined : iso;
+    }
+    default:
+      return texto;
+  }
+}
+
+/* ---------- Emparejamiento y validación por fila ---------- */
+
+/** Ubica cada columna de la plantilla en la fila de encabezados del archivo. */
+function emparejarEncabezados(entidad, filaEncabezados) {
+  const normalizados = filaEncabezados.map((texto) => normalizarTexto(texto));
+  const indices = new Map();
+  const faltantes = [];
+
+  for (const columna of IMPORTACIONES[entidad].columnas) {
+    const posicion = normalizados.indexOf(normalizarTexto(columna.encabezado));
+    if (posicion === -1) faltantes.push(columna.encabezado);
+    else indices.set(columna.campo, posicion);
+  }
+  return { indices, faltantes };
+}
+
+/** Construye los valores de una fila a partir del mapa campo → posición. */
+function filaAValores(entidad, fila, indices) {
+  const valores = {};
+  const problemas = [];
+
+  for (const columna of IMPORTACIONES[entidad].columnas) {
+    const crudo = fila[indices.get(columna.campo)] ?? '';
+    const texto = String(crudo).trim();
+    if (!texto) {
+      valores[columna.campo] = null;
+      continue;
+    }
+    const valor = columna.transformacion
+      ? transformarValorImportado(columna.transformacion, texto)
+      : texto;
+    if (valor === undefined) {
+      valores[columna.campo] = null;
+      problemas.push(`«${columna.encabezado}» con valor no reconocido: «${texto.slice(0, 30)}»`);
+      continue;
+    }
+    valores[columna.campo] = valor;
+  }
+  return { valores, problemas };
+}
+
+/** Valida los valores de una fila con las mismas REGLAS del formulario.
+ *  Ojo: las filas importadas no pasan por validacionesAdicionales — la
+ *  plantilla «info TDS» solo trae el nombre del representante legal y el
+ *  requisito de tipo + número aplica al diligenciamiento manual. */
+function validarValoresImportados(entidad, valores) {
+  const errores = {};
+
+  for (const [campo, reglas] of Object.entries(REGLAS[entidad])) {
+    const valor = valores[campo] ?? null;
+
+    if (reglas.requerido && (valor === null || valor === '')) {
+      errores[campo] = 'Este campo es obligatorio.';
+      continue;
+    }
+    if (valor === null || valor === '') continue;
+
+    switch (reglas.tipo) {
+      case 'texto': {
+        const texto = String(valor);
+        if (reglas.minLen && texto.length < reglas.minLen) {
+          errores[campo] = `Debe tener al menos ${reglas.minLen} caracteres.`;
+        } else if (reglas.maxLen && texto.length > reglas.maxLen) {
+          errores[campo] = `No puede superar ${reglas.maxLen} caracteres.`;
+        }
+        break;
+      }
+      case 'email':
+        if (!REGEX_EMAIL.test(valor)) errores[campo] = 'Ingrese un correo electrónico válido.';
+        break;
+      case 'telefono': {
+        const digitos = String(valor).replace(/\D/g, '');
+        if (!REGEX_TELEFONO.test(valor) || digitos.length < 7) {
+          errores[campo] = 'Ingrese un teléfono válido (mínimo 7 dígitos).';
+        }
+        break;
+      }
+      case 'numero': {
+        const numero = Number(valor);
+        if (!Number.isFinite(numero)) {
+          errores[campo] = 'Ingrese un valor numérico válido.';
+        } else if (reglas.min !== undefined && numero < reglas.min) {
+          errores[campo] = `El valor mínimo permitido es ${reglas.min}.`;
+        } else if (reglas.max !== undefined && numero > reglas.max) {
+          errores[campo] = `El valor máximo permitido es ${reglas.max}.`;
+        } else {
+          valores[campo] = numero;
+        }
+        break;
+      }
+      case 'fecha': {
+        const fecha = String(valor);
+        const fechaObjeto = new Date(`${fecha}T00:00:00`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(fechaObjeto.getTime())) {
+          errores[campo] = 'Ingrese una fecha válida.';
+        }
+        break;
+      }
+      default:
+        break;
+    }
+
+    if (!errores[campo] && reglas.patron && !reglas.patron.test(String(valor))) {
+      errores[campo] = reglas.mensaje || 'El formato del dato no es válido.';
+    }
+  }
+
+  // La misma regla de contexto del formulario: la fecha de nacimiento no puede ser futura.
+  if (entidad === 'estudiantes' && valores.fechaNacimiento && valores.fechaNacimiento > hoyISO()) {
+    errores.fechaNacimiento = 'La fecha de nacimiento no puede ser posterior al día de hoy.';
+  }
+  return errores;
+}
+
+/* ---------- Importación ---------- */
+
+/** Extensión en minúsculas del nombre de un archivo ('' si no tiene). */
+function extensionDe(nombre) {
+  const coincide = String(nombre || '').match(/\.[a-z0-9]+$/i);
+  return coincide ? coincide[0].toLowerCase() : '';
+}
+
+/** Importa los registros de un archivo .xlsx/.csv a la tabla de la entidad. */
+async function importarDesdeArchivo(entidad, archivo) {
+  let filas;
+  try {
+    const buffer = await archivo.arrayBuffer();
+    filas = extensionDe(archivo.name) === '.csv'
+      ? parsearCsv(decodificarCsv(new Uint8Array(buffer)))
+      : await leerXlsx(buffer);
+  } catch (error) {
+    mostrarToast(`No se pudo leer el archivo: ${error.message}`, 'error');
+    return;
+  }
+
+  // La primera fila con contenido es la de encabezados; el resto son datos.
+  const primera = filas.findIndex((fila) => fila.some((celda) => String(celda).trim() !== ''));
+  if (primera === -1) {
+    mostrarToast('El archivo no contiene filas para importar.', 'error');
+    return;
+  }
+
+  const { indices, faltantes } = emparejarEncabezados(entidad, filas[primera]);
+  if (faltantes.length > 0) {
+    const lista = faltantes.slice(0, 4).join(', ');
+    mostrarToast(
+      `El archivo no coincide con la plantilla de ${entidad}. Falta(n): ${lista}${faltantes.length > 4 ? '…' : ''}`,
+      'error'
+    );
+    return;
+  }
+
+  // Clave natural para omitir duplicados: el ID estudiantil o el NIT.
+  const claveDe = (registro) => {
+    const crudo = entidad === 'estudiantes' ? registro.idEstudiantil : registro.nit;
+    if (crudo === null || crudo === undefined || crudo === '') return null;
+    return entidad === 'estudiantes'
+      ? normalizarTexto(crudo)
+      : String(crudo).replace(/[\s.]/g, '').toUpperCase();
+  };
+  const conocidos = new Set();
+  data[entidad].forEach((registro) => {
+    const clave = claveDe(registro);
+    if (clave !== null) conocidos.add(clave);
+  });
+
+  let importados = 0;
+  let duplicados = 0;
+  const fallidas = [];
+
+  for (let i = primera + 1; i < filas.length; i += 1) {
+    const fila = filas[i];
+    if (!fila.some((celda) => String(celda).trim() !== '')) continue;
+
+    const { valores, problemas } = filaAValores(entidad, fila, indices);
+    // Campos del registro sin columna en el archivo: quedan en null, como en el formulario.
+    Object.keys(REGLAS[entidad]).forEach((campo) => {
+      if (valores[campo] === undefined) valores[campo] = null;
+    });
+
+    const errores = validarValoresImportados(entidad, valores);
+    const detalle = [...problemas, ...Object.values(errores)];
+    if (detalle.length > 0) {
+      fallidas.push(`fila ${i + 1}: ${detalle[0]}`);
+      continue;
+    }
+
+    const clave = claveDe(valores);
+    if (clave !== null && conocidos.has(clave)) {
+      duplicados += 1;
+      continue;
+    }
+    if (clave !== null) conocidos.add(clave);
+
+    agregarRegistro(entidad, valores);
+    importados += 1;
+  }
+
+  if (importados > 0) {
+    renderTabla(entidad);
+    refrescarDatalistsRelacion();
+    mostrarToast(`Se importaron ${importados} ${entidad === 'estudiantes' ? 'estudiante(s)' : 'empresa(s)'} del archivo.`, 'exito');
+  }
+  if (duplicados > 0) {
+    mostrarToast(
+      `${duplicados} fila(s) omitida(s) por ya estar registradas (mismo ${entidad === 'estudiantes' ? 'ID estudiantil' : 'NIT'}).`,
+      'info'
+    );
+  }
+  if (fallidas.length > 0) {
+    mostrarToast(
+      `${fallidas.length} fila(s) con errores no importada(s): ${fallidas.slice(0, 3).join(' · ')}${fallidas.length > 3 ? '…' : ''}`,
+      'error'
+    );
+  }
+  if (importados === 0 && duplicados === 0 && fallidas.length === 0) {
+    mostrarToast('El archivo no contiene filas para importar.', 'error');
+  }
+}
+
+/* ---------- Modal de carga de datos ---------- */
+
+/** Entidad cuyo modal de importación está abierto. */
+let entidadImportacion = null;
+
+/** Indica si hay una importación en curso. */
+let importacionEnCurso = false;
+
+/** Abre el modal de importación de una entidad. */
+function abrirModalImportar(entidad) {
+  entidadImportacion = entidad;
+  const plantilla = IMPORTACIONES[entidad];
+
+  document.getElementById('modal-importar-titulo').textContent = plantilla.titulo;
+  document.getElementById('modal-importar-subtitulo').textContent = plantilla.descripcion;
+  document.getElementById('importar-archivo').value = '';
+  document.getElementById('importar-zona-texto').textContent = 'Haga clic para seleccionar un archivo .xlsx o .csv';
+
+  const aviso = document.getElementById('importar-aviso');
+  aviso.classList.add('oculto');
+  aviso.textContent = '';
+
+  document.getElementById('modal-importar-confirmar').disabled = true;
+  document.getElementById('modal-importar-fondo').classList.remove('oculto');
+  document.getElementById('importar-zona').focus();
+}
+
+/** Cierra el modal de importación. */
+function cerrarModalImportar() {
+  document.getElementById('modal-importar-fondo').classList.add('oculto');
+  entidadImportacion = null;
+}
+
+/** Valida el archivo elegido y deja el botón de carga listo (o bloqueado). */
+function alElegirArchivo() {
+  const input = document.getElementById('importar-archivo');
+  const aviso = document.getElementById('importar-aviso');
+  const zonaTexto = document.getElementById('importar-zona-texto');
+  const boton = document.getElementById('modal-importar-confirmar');
+  const archivo = input.files && input.files[0];
+
+  aviso.classList.add('oculto');
+  aviso.textContent = '';
+
+  if (!archivo) {
+    zonaTexto.textContent = 'Haga clic para seleccionar un archivo .xlsx o .csv';
+    boton.disabled = true;
+    return;
+  }
+
+  zonaTexto.textContent = `Archivo seleccionado: ${archivo.name}`;
+  const extension = extensionDe(archivo.name);
+
+  if (extension === '.xls') {
+    aviso.textContent = 'El formato .xls (Excel 97-2003) no está soportado. Abra el archivo en Excel y guárdelo como .xlsx o .csv.';
+    aviso.classList.remove('oculto');
+    boton.disabled = true;
+    return;
+  }
+  if (extension !== '.xlsx' && extension !== '.csv') {
+    aviso.textContent = `La extensión «${extension || 'sin extensión'}» no está soportada. Use un archivo .xlsx o .csv.`;
+    aviso.classList.remove('oculto');
+    boton.disabled = true;
+    return;
+  }
+  boton.disabled = importacionEnCurso;
+}
+
+/** Importa el archivo elegido y cierra el modal (los toasts resumen el resultado). */
+async function confirmarImportacion() {
+  if (importacionEnCurso || !entidadImportacion) return;
+  const input = document.getElementById('importar-archivo');
+  const archivo = input.files && input.files[0];
+  if (!archivo) return;
+
+  const boton = document.getElementById('modal-importar-confirmar');
+  importacionEnCurso = true;
+  boton.disabled = true;
+  boton.textContent = 'Cargando…';
+  try {
+    await importarDesdeArchivo(entidadImportacion, archivo);
+    cerrarModalImportar();
+  } finally {
+    importacionEnCurso = false;
+    boton.textContent = 'Cargar';
+    alElegirArchivo();
+  }
+}
+
+/** Cableado de eventos de la carga de datos (botones de cabecera + modal). */
+function configurarCargaDatos() {
+  document.getElementById('cargar-estudiante').addEventListener('click', () => abrirModalImportar('estudiantes'));
+  document.getElementById('cargar-empresa').addEventListener('click', () => abrirModalImportar('empresas'));
+
+  // La zona recibe foco: Enter/Espacio abren el selector como un botón.
+  const zona = document.getElementById('importar-zona');
+  const input = document.getElementById('importar-archivo');
+  zona.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter' || evento.key === ' ') {
+      evento.preventDefault();
+      input.click();
+    }
+  });
+  input.addEventListener('change', alElegirArchivo);
+
+  document.getElementById('modal-importar-cancelar').addEventListener('click', cerrarModalImportar);
+  document.getElementById('modal-importar-confirmar').addEventListener('click', confirmarImportacion);
+
+  document.getElementById('modal-importar-fondo').addEventListener('click', (evento) => {
+    if (evento.target === document.getElementById('modal-importar-fondo')) cerrarModalImportar();
+  });
+
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape' && !document.getElementById('modal-importar-fondo').classList.contains('oculto')) {
+      cerrarModalImportar();
+    }
+  });
+}
+
+/* ------------------------------------------------------------
    9. Operaciones CRUD y flujo de edición / eliminación
    ------------------------------------------------------------ */
 
@@ -1605,6 +2251,7 @@ function init() {
   configurarPestanas();
   configurarModal();
   configurarModalDocumentos();
+  configurarCargaDatos();
   configurarModulo('estudiantes');
   configurarModulo('empresas');
   configurarModulo('practicas');
