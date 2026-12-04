@@ -176,6 +176,15 @@ function vecinoVacio(bloques, indice) {
   );
 }
 
+// Fragmento de texto alrededor de un patrón (±60 caracteres): da contexto sin repetir párrafos kilométricos.
+function ventanaDe(texto, patron) {
+  const posicion = texto.indexOf(patron);
+  if (posicion < 0) return texto;
+  const inicio = Math.max(0, posicion - 60);
+  const fin = Math.min(texto.length, posicion + patron.length + 60);
+  return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, fin)}${fin < texto.length ? '…' : ''}`;
+}
+
 // Estructura de un .docx: párrafos clasificados y candidatos diligenciables.
 function estructuraDocx(archivosZip, rutas) {
   const archivos = [];
@@ -236,7 +245,7 @@ function estructuraDocx(archivosZip, rutas) {
           candidatos.push({
             id: `${nombre}:${indice}#${posicion + 1}`,
             tipo: 'marcador',
-            texto: bloque.texto,
+            texto: ventanaDe(bloque.texto, patron),
             patron,
             contexto,
           });
