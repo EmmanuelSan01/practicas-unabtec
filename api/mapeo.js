@@ -1,12 +1,70 @@
 import dedent from 'dedent';
 import * as plantillas from './plantillas.js';
 
+// ==========================================
+// CONSTANTES Y CONFIGURACIÓN
+// ==========================================
+
 // Menú cerrado de transformaciones que el modelo puede elegir.
 const TRANSFORMACIONES = ['ninguna', 'mayusculas', 'minusculas', 'fecha', 'fechaLarga', 'pesos', 'numero', 'si_no', 'x', 'lista', 'jornada', 'catalogo'];
+const TRANSFORMACIONES_VALIDAS = new Set(TRANSFORMACIONES);
+
+const NOMBRE_ESQUEMA = 'mapa_diligenciamiento';
+const MAX_TOKENS_SALIDA = 4096;
+const MAX_INTENTOS = 2;
+const URL_BASE_POR_DEFECTO = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+const MODELO_POR_DEFECTO = 'gemini-3-flash-preview';
+
+// Formato de respuesta pedido al endpoint: json_object (default), json_schema o ninguno.
+const FORMATO_RESPUESTA = (process.env.MAPEO_RESPONSE_FORMAT || 'json_object').toLowerCase();
+const CON_FORMATO = FORMATO_RESPUESTA !== 'ninguno';
+
+// Para .docx el thinking queda en manos del endpoint; para .xlsx se usa
+// MAPEO_THINKING del .env (o '1' por defecto; '0' intenta desactivarlo).
+function debeDesactivarThinking(tipo) {
+  if (tipo !== 'xlsx') return false;
+  const valor = process.env.MAPEO_THINKING ?? '1';
+  return valor === '0';
+}
+
+/**
+ * Cascada de configuraciones, de la más completa a la mínima. Ante un HTTP 400
+ * se degrada un nivel y el aceptado queda memoizado por proceso y modo.
+ */
+const NIVELES_BASE = [
+  { nombre: 'formatoYThinking', formato: true, sinThinking: true },
+  { nombre: 'soloFormato', formato: true, sinThinking: false },
+  { nombre: 'soloThinking', formato: false, sinThinking: true },
+  { nombre: 'minimo', formato: false, sinThinking: false },
+].filter((nivel) => !nivel.formato || CON_FORMATO);
+
+// Reglas de sanidad: los mapas reales cubren una fracción menor de los
+// candidatos (12-47% en los formatos actuales); cobertura masiva o
+// repeticiones en serie de una ruta son basura del modelo.
+const MIN_CANDIDATOS_PARA_COBERTURA = 20;
+const COBERTURA_MAXIMA = 0.6;
+const MAX_REPETICIONES_POR_RUTA = 8;
+
+// ==========================================
+// ESTADO EN MEMORIA (por proceso)
+// ==========================================
 
 /** Generaciones en curso, para que N solicitudes simultáneas de un mismo
  *  attId nuevo compartan una única llamada a la IA. */
 const mapasEnProceso = new Map();
+
+const nivelAceptadoPorModo = { endpoint: null, sinThinking: null };
+
+// Un JSON inválido en la primera llamada pasa los reintentos a esquema estricto.
+let preferirEstricto = false;
+
+// Si el endpoint rechaza el esquema estricto (HTTP 400) no se vuelve a intentar
+// en este proceso: cada intento fallido costaría un viaje de red inútil.
+let estrictoSoportado = true;
+
+// ==========================================
+// PROMPT
+// ==========================================
 
 /** Mensaje de sistema estático: idéntico en cada llamada para que el
  *  endpoint reutilice el prefijo cacheado; solo los candidatos son dinámicos. */
@@ -39,34 +97,78 @@ function mensajeSistema(esquema, rutas) {
 
 // Todas las rutas del esquema en notación de puntos (entidad.campo).
 function rutasDelEsquema(esquema) {
-  const rutas = [];
-  for (const [entidad, definicion] of Object.entries(esquema)) {
-    for (const campo of definicion.campos) rutas.push(`${entidad}.${campo.nombre}`);
-  }
-  return rutas;
+  return Object.entries(esquema).flatMap(([entidad, { campos }]) =>
+    campos.map((campo) => `${entidad}.${campo.nombre}`)
+  );
 }
 
-// Depura la respuesta de la IA contra ids, rutas y transformaciones válidas.
-function validarEntradas(brutas, idsCandidatos, rutas) {
+// ==========================================
+// INTERPRETACIÓN Y VALIDACIÓN DE LA RESPUESTA
+// ==========================================
+
+function crearError(mensaje, estado) {
+  const error = new Error(mensaje);
+  error.estado = estado;
+  return error;
+}
+
+/** JSON.parse con respaldo: si el modelo antepone o añade texto alrededor del
+ *  JSON, se rescata el tramo entre el primer y el último delimitador en lugar
+ *  de gastar una segunda llamada completa a la IA. */
+function parsearJson(texto) {
+  try {
+    return JSON.parse(texto);
+  } catch (error) {
+    const inicio = texto.search(/[[{]/);
+    const fin = Math.max(texto.lastIndexOf('}'), texto.lastIndexOf(']'));
+    if (inicio === -1 || fin <= inicio) throw error;
+    return JSON.parse(texto.slice(inicio, fin + 1));
+  }
+}
+
+/** Extrae las entradas del contenido de la respuesta: descarta razonamiento
+ *  embebido <think> y vallas de código antes de parsear. */
+function extraerEntradas(contenido) {
+  const limpio = contenido
+    .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  const datos = parsearJson(limpio);
+  const brutas = Array.isArray(datos) ? datos : datos?.entradas;
+  if (!Array.isArray(brutas)) throw new Error('no contiene el arreglo "entradas".');
+  return brutas;
+}
+
+/** Acepta tuplas [id, ruta, transformacion] u objetos {objetivo, ruta, transformacion}. */
+function normalizarEntrada(item) {
+  if (Array.isArray(item)) {
+    return item.length === 3 ? { objetivo: item[0], ruta: item[1], transformacion: item[2] } : null;
+  }
+  if (item && typeof item === 'object') {
+    return { objetivo: item.objetivo, ruta: item.ruta, transformacion: item.transformacion };
+  }
+  return null;
+}
+
+/** Normaliza y depura la respuesta de la IA contra ids, rutas y transformaciones válidas. */
+function validarEntradas(brutas, idsCandidatos, rutasValidas) {
   const validas = [];
   const vistos = new Set();
-  for (const entrada of brutas || []) {
-    if (!entrada || typeof entrada !== 'object') continue;
+
+  for (const item of brutas) {
+    const entrada = normalizarEntrada(item);
+    if (!entrada) continue;
+
     const { objetivo, ruta, transformacion } = entrada;
-    if (!idsCandidatos.has(objetivo)) {
-      console.warn(`[mapa] Se descarta '${objetivo}': no es un id candidato válido.`);
-      continue;
-    }
-    if (vistos.has(objetivo)) {
-      console.warn(`[mapa] Se descarta '${objetivo}': id duplicado en la respuesta.`);
-      continue;
-    }
-    if (!rutas.has(ruta)) {
-      console.warn(`[mapa] Se descarta '${objetivo}': ruta '${ruta}' fuera del esquema.`);
-      continue;
-    }
-    if (!TRANSFORMACIONES.includes(transformacion)) {
-      console.warn(`[mapa] Se descarta '${objetivo}': transformación '${transformacion}' desconocida.`);
+    let descarte = null;
+    if (!idsCandidatos.has(objetivo)) descarte = 'no es un id candidato válido';
+    else if (vistos.has(objetivo)) descarte = 'id duplicado en la respuesta';
+    else if (!rutasValidas.has(ruta)) descarte = `ruta '${ruta}' fuera del esquema`;
+    else if (!TRANSFORMACIONES_VALIDAS.has(transformacion)) descarte = `transformación '${transformacion}' desconocida`;
+
+    if (descarte) {
+      console.warn(`[mapa] Se descarta '${objetivo}': ${descarte}.`);
       continue;
     }
     vistos.add(objetivo);
@@ -75,133 +177,42 @@ function validarEntradas(brutas, idsCandidatos, rutas) {
   return validas;
 }
 
-/** Acepta tuplas [id, ruta, transformacion] u objetos {objetivo, ruta,
- *  transformacion} y unifica al formato que espera validarEntradas. */
-function normalizarEntradas(brutas) {
-  if (!Array.isArray(brutas)) return [];
-  const entradas = [];
-  for (const item of brutas) {
-    if (Array.isArray(item) && item.length === 3) {
-      entradas.push({ objetivo: item[0], ruta: item[1], transformacion: item[2] });
-    } else if (item && typeof item === 'object' && !Array.isArray(item)) {
-      entradas.push({ objetivo: item.objetivo, ruta: item.ruta, transformacion: item.transformacion });
-    }
+/** Devuelve el motivo por el que el mapa es sospechoso (sobre-mapeo) o null si es sano. */
+function sanidadMapa(entradas, totalCandidatos) {
+  if (totalCandidatos >= MIN_CANDIDATOS_PARA_COBERTURA && entradas.length > totalCandidatos * COBERTURA_MAXIMA) {
+    return `cubre ${entradas.length} de ${totalCandidatos} candidatos (más del ${COBERTURA_MAXIMA * 100}%)`;
   }
-  return entradas;
+  const porRuta = new Map();
+  for (const { ruta } of entradas) porRuta.set(ruta, (porRuta.get(ruta) || 0) + 1);
+  for (const [ruta, veces] of porRuta) {
+    if (veces > MAX_REPETICIONES_POR_RUTA) return `repite la ruta '${ruta}' ${veces} veces`;
+  }
+  return null;
 }
 
-/** Extrae las entradas del contenido de la respuesta: descarta razonamiento
- *  embebido <think> y vallas de código antes del JSON.parse. */
-function extraerEntradas(contenido) {
-  const limpio = contenido
-    .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '')
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/```\s*$/, '')
-    .trim();
-  const datos = JSON.parse(limpio);
-  const brutas = Array.isArray(datos) ? datos : datos?.entradas;
-  if (!Array.isArray(brutas)) throw new Error('no contiene el arreglo "entradas".');
-  return brutas;
-}
+// ==========================================
+// LLAMADAS AL MODELO
+// ==========================================
 
-// Formato de respuesta pedido al endpoint: json_object (default), json_schema o ninguno.
-const FORMATO_RESPUESTA = (process.env.MAPEO_RESPONSE_FORMAT || 'json_object').toLowerCase();
-
-// MAPEO_THINKING=0 intenta desactivar el razonamiento (mapas más rápidos);
-// por defecto el thinking queda en manos del endpoint, que con DeepSeek mapea
-// con mucho mejor criterio (sin thinking sobre-diligencia los formatos).
-const DESACTIVAR_THINKING = process.env.MAPEO_THINKING === '0';
-
-// Cascada de configuraciones, de la más completa a la mínima. Ante un HTTP
-// 400 se degrada un nivel y el aceptado queda memoizado por proceso.
-const NIVELES = [
-  ...(FORMATO_RESPUESTA !== 'ninguno' && DESACTIVAR_THINKING ? ['formatoYThinking'] : []),
-  ...(FORMATO_RESPUESTA !== 'ninguno' ? ['soloFormato'] : []),
-  ...(DESACTIVAR_THINKING ? ['soloThinking'] : []),
-  'minimo',
-];
-let nivelAceptado = null;
-
-// Un JSON inválido en la primera llamada pasa los reintentos a esquema estricto.
-let preferirEstricto = false;
+const payloadBase = (modelo, mensajes) => ({
+  model: modelo,
+  messages: mensajes,
+  temperature: 0, // decodificación determinista
+  max_tokens: MAX_TOKENS_SALIDA,
+});
 
 // Esquema de salida en tuplas, sin strict ni enums: guía la forma sin máscaras gramaticales pesadas.
-function esquemaTuplas() {
-  return {
-    type: 'object',
-    properties: {
-      entradas: {
-        type: 'array',
-        items: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3 },
-      },
+const ESQUEMA_TUPLAS = {
+  type: 'object',
+  properties: {
+    entradas: {
+      type: 'array',
+      items: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3 },
     },
-    required: ['entradas'],
-    additionalProperties: false,
-  };
-}
-
-/** Payload de cada nivel sobre la base común: temperature 0 para
- *  decodificación determinista, tope de salida y el formato/extras según el nivel. */
-function armarPayload(nivel, modelo, mensajes) {
-  const payload = { model: modelo, messages: mensajes, temperature: 0, max_tokens: 4096 };
-  if (nivel === 'formatoYThinking' || nivel === 'soloFormato') {
-    payload.response_format =
-      FORMATO_RESPUESTA === 'json_schema'
-        ? { type: 'json_schema', json_schema: { name: 'mapa_diligenciamiento', schema: esquemaTuplas() } }
-        : { type: 'json_object' };
-  }
-  if (nivel === 'formatoYThinking' || nivel === 'soloThinking') {
-    payload.reasoning_effort = 'none';
-    payload.chat_template_kwargs = { enable_thinking: false };
-  }
-  return payload;
-}
-
-/** Envía un payload y devuelve el contenido del mensaje de la respuesta; el
- *  HTTP 400 se conserva como señal para la cascada y el resto falla como 502. */
-async function enviarPayload(url, apiKey, payload) {
-  const respuesta = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (respuesta.ok) {
-    const cuerpo = await respuesta.json();
-    return cuerpo.choices?.[0]?.message?.content || '';
-  }
-  const detalle = await respuesta.text().catch(() => '');
-  const error = new Error(`La IA respondió HTTP ${respuesta.status} al generar el mapa. ${detalle.slice(0, 300)}`);
-  error.estado = respuesta.status === 400 ? 400 : 502;
-  throw error;
-}
-
-// Llama al modelo recorriendo la cascada y memoizando el primer nivel aceptado.
-async function llamarModelo(url, apiKey, modelo, mensajes) {
-  if (nivelAceptado) {
-    try {
-      return await enviarPayload(url, apiKey, armarPayload(nivelAceptado, modelo, mensajes));
-    } catch (error) {
-      if (error.estado !== 400) throw error;
-      console.warn(`[mapa] El endpoint rechazó el nivel memoizado '${nivelAceptado}' (HTTP 400); se re-explora la cascada.`);
-      nivelAceptado = null;
-    }
-  }
-
-  let ultimoError;
-  for (const nivel of NIVELES) {
-    try {
-      const contenido = await enviarPayload(url, apiKey, armarPayload(nivel, modelo, mensajes));
-      nivelAceptado = nivel;
-      return contenido;
-    } catch (error) {
-      if (error.estado !== 400) throw error;
-      console.warn(`[mapa] El endpoint rechazó el nivel '${nivel}' (HTTP 400); se degrada la configuración.`);
-      ultimoError = error;
-    }
-  }
-  ultimoError.estado = 502;
-  throw ultimoError;
-}
+  },
+  required: ['entradas'],
+  additionalProperties: false,
+};
 
 /** Esquema estricto de objetos con enums: el contrato histórico, probado con
  *  Gemini, que el endpoint impone por gramática cuando el modelo no logra
@@ -216,7 +227,7 @@ function esquemaRespuestaEstricto(rutas) {
           type: 'object',
           properties: {
             objetivo: { type: 'string', description: 'id exacto del espacio que se diligencia' },
-            ruta: { type: 'string', enum: [...rutas] },
+            ruta: { type: 'string', enum: rutas },
             transformacion: { type: 'string', enum: TRANSFORMACIONES },
           },
           required: ['objetivo', 'ruta', 'transformacion'],
@@ -229,162 +240,204 @@ function esquemaRespuestaEstricto(rutas) {
   };
 }
 
-// Reintento endurecido con el esquema estricto; si el endpoint no lo acepta,
-// se repite la configuración ya memoizada.
-async function llamarEstricto(url, apiKey, modelo, mensajes, rutas) {
+/** Payload de un nivel de la cascada sobre la base común. */
+function armarPayload(nivel, modelo, mensajes) {
+  const payload = payloadBase(modelo, mensajes);
+  if (nivel.formato) {
+    payload.response_format =
+      FORMATO_RESPUESTA === 'json_schema'
+        ? { type: 'json_schema', json_schema: { name: NOMBRE_ESQUEMA, schema: ESQUEMA_TUPLAS } }
+        : { type: 'json_object' };
+  }
+  if (nivel.sinThinking) {
+    payload.reasoning_effort = 'none';
+    payload.chat_template_kwargs = { enable_thinking: false };
+  }
+  return payload;
+}
+
+/** Envía un payload y devuelve el contenido del mensaje de la respuesta; el
+ *  HTTP 400 se conserva como señal para la cascada y el resto falla como 502. */
+async function enviarPayload({ url, apiKey }, payload) {
+  const respuesta = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (respuesta.ok) {
+    const cuerpo = await respuesta.json();
+    return cuerpo.choices?.[0]?.message?.content || '';
+  }
+  const detalle = await respuesta.text().catch(() => '');
+  throw crearError(
+    `La IA respondió HTTP ${respuesta.status} al generar el mapa. ${detalle.slice(0, 300)}`,
+    respuesta.status === 400 ? 400 : 502
+  );
+}
+
+/** Llama al modelo recorriendo la cascada (el nivel memoizado primero, sin
+ *  repetirlo si falla) y memoizando el primer nivel que el endpoint acepte. */
+async function llamarModelo(ia, mensajes, desactivarThinking = false) {
+  const niveles = NIVELES_BASE.filter((nivel) => !nivel.sinThinking || desactivarThinking);
+  const claveModo = desactivarThinking ? 'sinThinking' : 'endpoint';
+  const aceptado = nivelAceptadoPorModo[claveModo];
+  const orden = aceptado && niveles.includes(aceptado)
+    ? [aceptado, ...niveles.filter((n) => n !== aceptado)]
+    : niveles;
+  let ultimoError;
+
+  for (const nivel of orden) {
+    try {
+      const contenido = await enviarPayload(ia, armarPayload(nivel, ia.modelo, mensajes));
+      nivelAceptadoPorModo[claveModo] = nivel;
+      return contenido;
+    } catch (error) {
+      if (error.estado !== 400) throw error;
+      console.warn(`[mapa] El endpoint rechazó el nivel '${nivel.nombre}' (HTTP 400); se degrada la configuración.`);
+      if (nivel === nivelAceptadoPorModo[claveModo]) nivelAceptadoPorModo[claveModo] = null;
+      ultimoError = error;
+    }
+  }
+  ultimoError.estado = 502;
+  throw ultimoError;
+}
+
+/** Reintento endurecido con el esquema estricto; si el endpoint no lo acepta,
+ *  se recuerda y se recurre a la configuración ya memoizada. */
+async function llamarEstricto(ia, mensajes, rutas, desactivarThinking = false) {
+  if (!estrictoSoportado) return llamarModelo(ia, mensajes, desactivarThinking);
+
   const payload = {
-    model: modelo,
-    messages: mensajes,
-    temperature: 0,
-    max_tokens: 4096,
+    ...payloadBase(ia.modelo, mensajes),
     response_format: {
       type: 'json_schema',
-      json_schema: { name: 'mapa_diligenciamiento', strict: true, schema: esquemaRespuestaEstricto(rutas) },
+      json_schema: { name: NOMBRE_ESQUEMA, strict: true, schema: esquemaRespuestaEstricto(rutas) },
     },
   };
   try {
-    return await enviarPayload(url, apiKey, payload);
+    return await enviarPayload(ia, payload);
   } catch (error) {
     if (error.estado !== 400) throw error;
-    console.warn('[mapa] El endpoint rechazó el esquema estricto; se repite la configuración aceptada.');
-    return llamarModelo(url, apiKey, modelo, mensajes);
+    console.warn('[mapa] El endpoint rechazó el esquema estricto; se usa la configuración aceptada.');
+    estrictoSoportado = false;
+    return llamarModelo(ia, mensajes, desactivarThinking);
   }
 }
 
-/** Reglas de sanidad del mapa: los mapas reales cubren una fracción menor de
- *  los candidatos (12-47% en los formatos actuales) y ninguna ruta se repite
- *  más de 4 veces; cobertura masiva o repeticiones en serie son basura. */
-function sanidadMapa(entradas, totalCandidatos) {
-  if (totalCandidatos >= 20 && entradas.length > totalCandidatos * 0.6) {
-    return `cubre ${entradas.length} de ${totalCandidatos} candidatos (más del 60%)`;
-  }
-  const porRuta = new Map();
-  for (const { ruta } of entradas) {
-    porRuta.set(ruta, (porRuta.get(ruta) || 0) + 1);
-  }
-  for (const [ruta, veces] of porRuta) {
-    if (veces > 8) return `repite la ruta '${ruta}' ${veces} veces`;
-  }
-  return null;
-}
+// ==========================================
+// GENERACIÓN DEL MAPA
+// ==========================================
 
-// Llama a la IA con salida estructurada y persiste el mapa resultante.
-async function generarMapa(attId, { codigo, version, estructura, esquema, rutas }) {
-  const idsCandidatos = new Set(estructura.candidatos.map((c) => c.id));
-  const mapaVacio = {
-    attId: String(attId),
-    codigo,
-    version: version || null,
-    generado: new Date().toISOString(),
-    modelo: null,
-    entradas: [],
-  };
-
-  // Sin espacios diligenciables no hay nada que mapear: mapa vacío persistido.
-  if (!estructura.candidatos.length) {
-    console.warn(`[mapa] ${codigo}: la plantilla no tiene espacios diligenciables.`);
-    await plantillas.guardarMapa(attId, mapaVacio);
-    return mapaVacio;
-  }
-
+function configuracionIA() {
   const apiKey = process.env.GEMINI_API_KEY || '';
   if (!apiKey) {
-    const error = new Error(
-      'El servidor no tiene GEMINI_API_KEY configurada; no se puede generar el mapa de una versión nueva (las versiones ya mapeadas siguen funcionando).'
+    throw crearError(
+      'El servidor no tiene GEMINI_API_KEY configurada; no se puede generar el mapa de una versión nueva (las versiones ya mapeadas siguen funcionando).',
+      500
     );
-    error.estado = 500;
-    throw error;
   }
+  const baseUrl = (process.env.GEMINI_BASE_URL || URL_BASE_POR_DEFECTO).replace(/\/?$/, '/');
+  return {
+    apiKey,
+    modelo: process.env.GEMINI_MODEL || MODELO_POR_DEFECTO,
+    url: `${baseUrl}chat/completions`,
+  };
+}
 
-  const modelo = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
-  const baseUrl = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/').replace(/\/?$/, '/');
-  const url = `${baseUrl}chat/completions`;
+/**
+ * Pide las entradas a la IA con hasta MAX_INTENTOS intentos: si la respuesta no
+ * trae JSON válido, el segundo endurece el contrato con el esquema estricto; si
+ * el mapa es insano (sobre-mapeo), el segundo corrige con retroalimentación.
+ * Siempre devuelve entradas validadas o lanza un error 502 en el último intento.
+ */
+async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, desactivarThinking }) {
+  const idsCandidatos = new Set(candidatos.map((c) => c.id));
+  const rutasValidas = new Set(rutas);
+  let usarEstricto = preferirEstricto;
+  let mensajesIntento = mensajes;
 
-  const mensajes = [
-    { role: 'system', content: mensajeSistema(esquema, rutas) },
-    { role: 'user', content: JSON.stringify({ codigo, version, candidatos: estructura.candidatos }) },
-  ];
-
-  const modoThinking = DESACTIVAR_THINKING ? 'desactivado' : 'del endpoint';
-  console.log(
-    `[mapa] ${codigo}: generando mapa con ${modelo} (attId ${attId}, ${estructura.candidatos.length} candidatos, thinking ${modoThinking})...`
-  );
-
-  // Dos intentos: si la respuesta no trae JSON válido, el segundo endurece el
-  // contrato con el esquema estricto; si el mapa es insano (sobre-mapeo), el
-  // segundo corrige con retroalimentación explícita.
-  let entradas = null;
-  let motivo = null;
-  let retroalimentacion = '';
-  for (let intento = 1; intento <= 2; intento += 1) {
-    const mensajesActuales =
-      intento === 2 && motivo === 'sanidad'
-        ? [...mensajes, { role: 'user', content: retroalimentacion }]
-        : mensajes;
-    let contenido;
-    if (intento === 1) {
-      contenido = preferirEstricto
-        ? await llamarEstricto(url, apiKey, modelo, mensajesActuales, rutas)
-        : await llamarModelo(url, apiKey, modelo, mensajesActuales);
-    } else if (motivo === 'parseo') {
-      contenido = await llamarEstricto(url, apiKey, modelo, mensajesActuales, rutas);
-    } else {
-      contenido = await llamarModelo(url, apiKey, modelo, mensajesActuales);
-    }
+  for (let intento = 1; intento <= MAX_INTENTOS; intento += 1) {
+    const esUltimo = intento === MAX_INTENTOS;
+    const contenido = usarEstricto
+      ? await llamarEstricto(ia, mensajesIntento, rutas, desactivarThinking)
+      : await llamarModelo(ia, mensajesIntento, desactivarThinking);
 
     let brutas;
     try {
       brutas = extraerEntradas(contenido);
     } catch (error) {
-      if (intento === 2) {
-        const fallo = new Error(`La respuesta de la IA no es JSON válido para '${codigo}': ${error.message}`);
-        fallo.estado = 502;
-        throw fallo;
+      if (esUltimo) {
+        throw crearError(`La respuesta de la IA no es JSON válido para '${codigo}': ${error.message}`, 502);
       }
-      motivo = 'parseo';
       preferirEstricto = true;
+      usarEstricto = true;
       console.warn(`[mapa] ${codigo}: la respuesta no fue JSON válido; se reintenta con esquema estricto.`);
       continue;
     }
 
-    const candidatas = validarEntradas(normalizarEntradas(brutas), idsCandidatos, new Set(rutas));
-    const insania = sanidadMapa(candidatas, estructura.candidatos.length);
-    if (insania) {
-      if (intento === 2) {
-        const fallo = new Error(
-          `El mapa generado para '${codigo}' ${insania}: es sobre-mapeo del modelo. ` +
-            `No se guardó nada y el documento no se modificó. Reintenta (el modelo varía entre corridas) o curar cache-plantillas/${attId}/mapa.json a mano.`
-        );
-        fallo.estado = 502;
-        throw fallo;
-      }
-      motivo = 'sanidad';
-      retroalimentacion =
-        `Tu respuesta anterior ${insania}: eso es sobre-mapeo. Mapea solo los espacios cuya etiqueta vecina identifique un campo del esquema, una vez cada uno; omite espaciado, tablas repetitivas y texto libre.`;
-      console.warn(`[mapa] ${codigo}: el mapa ${insania}; se reintenta con retroalimentación.`);
-      continue;
+    const entradas = validarEntradas(brutas, idsCandidatos, rutasValidas);
+    const insania = sanidadMapa(entradas, candidatos.length);
+    if (!insania) return entradas;
+
+    if (esUltimo) {
+      throw crearError(
+        `El mapa generado para '${codigo}' ${insania}: es sobre-mapeo del modelo. ` +
+        `No se guardó nada y el documento no se modificó. Reintenta (el modelo varía entre corridas) o curar cache-plantillas/${attId}/mapa.json a mano.`,
+        502
+      );
     }
-
-    entradas = candidatas;
-    break;
+    usarEstricto = false;
+    mensajesIntento = [
+      ...mensajes,
+      {
+        role: 'user',
+        content: `Tu respuesta anterior ${insania}: eso es sobre-mapeo. Mapea solo los espacios cuya etiqueta vecina identifique un campo del esquema, una vez cada uno; omite espaciado, tablas repetitivas y texto libre.`,
+      },
+    ];
+    console.warn(`[mapa] ${codigo}: el mapa ${insania}; se reintenta con retroalimentación.`);
   }
-  if (!entradas.length) {
-    const error = new Error(
-      `La IA no identificó campos diligenciables para '${codigo}'; revisa el prompt o borra cache-plantillas/${attId}/ y reintenta.`
-    );
-    error.estado = 502;
-    throw error;
-  }
+}
 
-  const mapa = {
+// Llama a la IA con salida estructurada y persiste el mapa resultante.
+async function generarMapa(attId, { codigo, version, estructura, esquema, rutas }) {
+  const { candidatos } = estructura;
+  const armarMapa = (modelo, entradas) => ({
     attId: String(attId),
     codigo,
     version: version || null,
     generado: new Date().toISOString(),
     modelo,
     entradas,
-  };
+  });
 
+  // Sin espacios diligenciables no hay nada que mapear: mapa vacío persistido.
+  if (!candidatos.length) {
+    console.warn(`[mapa] ${codigo}: la plantilla no tiene espacios diligenciables.`);
+    const mapaVacio = armarMapa(null, []);
+    await plantillas.guardarMapa(attId, mapaVacio);
+    return mapaVacio;
+  }
+
+  const ia = configuracionIA();
+  const desactivarThinking = debeDesactivarThinking(estructura.tipo);
+  const mensajes = [
+    { role: 'system', content: mensajeSistema(esquema, rutas) },
+    { role: 'user', content: JSON.stringify({ codigo, version, candidatos }) },
+  ];
+
+  console.log(
+    `[mapa] ${codigo}: generando mapa con ${ia.modelo} (attId ${attId}, ${candidatos.length} candidatos, thinking ${desactivarThinking ? 'desactivado' : 'del endpoint'})...`
+  );
+
+  const entradas = await pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, desactivarThinking });
+  if (!entradas.length) {
+    throw crearError(
+      `La IA no identificó campos diligenciables para '${codigo}'; revisa el prompt o borra cache-plantillas/${attId}/ y reintenta.`,
+      502
+    );
+  }
+
+  const mapa = armarMapa(ia.modelo, entradas);
   await plantillas.guardarMapa(attId, mapa);
   console.log(`[mapa] ${codigo}: mapa guardado con ${entradas.length} entradas en cache-plantillas/${attId}/mapa.json.`);
   return mapa;
@@ -410,8 +463,7 @@ export async function obtenerMapa(attId, { codigo, version, estructura, esquema 
     return enCurso;
   }
 
-  const rutas = rutasDelEsquema(esquema);
-  const tarea = generarMapa(attId, { codigo, version, estructura, esquema, rutas }).finally(() => {
+  const tarea = generarMapa(attId, { codigo, version, estructura, esquema, rutas: rutasDelEsquema(esquema) }).finally(() => {
     mapasEnProceso.delete(attId);
   });
   mapasEnProceso.set(attId, tarea);
