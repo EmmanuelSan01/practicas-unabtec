@@ -1502,10 +1502,10 @@ function configurarModalDocumentos() {
    ------------------------------------------------------------ */
 
 /** Plantillas de importación por entidad: columnas de los archivos que se
- *  entregan a los coordinadores (docs/ conserva los ejemplos reales). El
- *  emparejamiento con el archivo es por encabezado normalizado — no por
- *  posición —, así las columnas extra («Marca temporal», «Columna 14») se
- *  ignoran y un reordenamiento no rompe la importación. */
+ *  entregan a los coordinadores. El emparejamiento con el archivo es por
+ *  encabezado normalizado — no por  posición —, así las columnas extra
+ * («Marca temporal», «Columna 14») se ignoran y un reordenamiento no rompe la importación.
+ * */
 const IMPORTACIONES = {
   estudiantes: {
     titulo: 'Cargar estudiantes',
