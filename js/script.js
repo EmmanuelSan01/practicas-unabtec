@@ -1262,7 +1262,7 @@ function actualizarEstadoModalDocumentos() {
   boton.textContent = seleccionadas === 0 ? 'Descargar' : `Descargar (${seleccionadas})`;
 }
 
-/** Campos que viajan al servidor por entidad (espejo de api/esquema-datos.js). */
+/** Campos que viajan al servidor por entidad (espejo de lib/esquema-datos.js). */
 const CAMPOS_DATOS = {
   estudiante: [
     'nombre', 'tipoDocumento', 'numeroDocumento', 'lugarExpedicion', 'fechaNacimiento',

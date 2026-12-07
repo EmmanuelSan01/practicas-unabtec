@@ -1,10 +1,16 @@
-import * as suiteve from './suiteve.js';
-import * as plantillas from './plantillas.js';
-import { extraerEstructura } from './extractor.js';
-import { obtenerMapa } from './mapeo.js';
-import { diligenciar } from './motor.js';
-import { ESQUEMA_DATOS } from './esquema-datos.js';
-import { prepararEstructura } from './atajo-fo24.js'; // ← atajo FO-24 (removible): borrar con el parche
+/**
+ * Endpoint `/api/download` (GET: plantilla en blanco; POST: plantilla diligenciada).
+ * Único archivo de `api/` — en Vercel cada archivo fuente del directorio se
+ * compila como función aparte, por eso los módulos compartidos viven en `../lib/`
+ * y se importan desde aquí. `server.local.js` consume los mismos exports GET/POST.
+ */
+import * as suiteve from '../lib/suiteve.js';
+import * as plantillas from '../lib/plantillas.js';
+import { extraerEstructura } from '../lib/extractor.js';
+import { obtenerMapa } from '../lib/mapeo.js';
+import { diligenciar } from '../lib/motor.js';
+import { ESQUEMA_DATOS } from '../lib/esquema-datos.js';
+import { prepararEstructura } from '../lib/atajo-fo24.js'; // ← atajo FO-24 (removible): borrar con el parche
 
 // MIME por extensión de plantilla, para respuestas leídas del caché local.
 const MIME_PLANTILLAS = {
