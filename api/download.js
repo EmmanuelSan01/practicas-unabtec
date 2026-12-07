@@ -4,6 +4,7 @@ import { extraerEstructura } from './extractor.js';
 import { obtenerMapa } from './mapeo.js';
 import { diligenciar } from './motor.js';
 import { ESQUEMA_DATOS } from './esquema-datos.js';
+import { prepararEstructura } from './atajo-fo24.js'; // ← atajo FO-24 (removible): borrar con el parche
 
 // MIME por extensión de plantilla, para respuestas leídas del caché local.
 const MIME_PLANTILLAS = {
@@ -134,7 +135,11 @@ export async function POST(request) {
   try {
     const plantilla = await asegurarPlantilla(codigo);
 
-    const estructura = extraerEstructura(plantilla.buffer, plantilla.extension);
+    /**
+     * Atajo FO-24 (removible):
+     * const estructura = extraerEstructura(plantilla.buffer, plantilla.extension);
+     */
+    const estructura = prepararEstructura(codigo, extraerEstructura(plantilla.buffer, plantilla.extension));
     console.log(`[estructura] ${codigo}: ${estructura.resumen}`);
 
     const mapa = await obtenerMapa(plantilla.attId, {
