@@ -1,28 +1,35 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Prototipo funcional para el registro y la consulta de estudiantes, empresas y prácticas académicas.">
+  <meta name="description"
+    content="Prototipo funcional para el registro y la consulta de estudiantes, empresas y prácticas académicas.">
   <title>Gestión de Prácticas Académicas UNAB Tec</title>
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/script.js" defer></script>
 </head>
+
 <body>
 
   <header class="cabecera-app">
     <div class="contenedor">
       <h1>Gestión de Prácticas Académicas</h1>
-      <p>Facultad de Estudios Técnicos y Tecnológicos · Registro y consulta de estudiantes, empresas y prácticas académicas</p>
+      <p>Facultad de Estudios Técnicos y Tecnológicos · Registro y consulta de estudiantes, empresas y prácticas
+        académicas</p>
     </div>
   </header>
 
   <main class="contenedor">
 
     <nav class="tabs" role="tablist" aria-label="Secciones de la aplicación">
-      <button type="button" class="tab activo" id="tab-estudiante" role="tab" aria-selected="true" aria-controls="seccion-estudiante" data-seccion="seccion-estudiante">Estudiante</button>
-      <button type="button" class="tab" id="tab-empresa" role="tab" aria-selected="false" aria-controls="seccion-empresa" data-seccion="seccion-empresa">Empresa</button>
-      <button type="button" class="tab" id="tab-practica" role="tab" aria-selected="false" aria-controls="seccion-practica" data-seccion="seccion-practica">Práctica</button>
+      <button type="button" class="tab activo" id="tab-estudiante" role="tab" aria-selected="true"
+        aria-controls="seccion-estudiante" data-seccion="seccion-estudiante">Estudiante</button>
+      <button type="button" class="tab" id="tab-empresa" role="tab" aria-selected="false"
+        aria-controls="seccion-empresa" data-seccion="seccion-empresa">Empresa</button>
+      <button type="button" class="tab" id="tab-practica" role="tab" aria-selected="false"
+        aria-controls="seccion-practica" data-seccion="seccion-practica">Práctica</button>
     </nav>
 
     <!-- ==================== MÓDULO ESTUDIANTE ==================== -->
@@ -42,7 +49,8 @@
           <div class="campos">
             <div class="campo">
               <label for="est-nombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="est-nombre" name="nombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
+              <input type="text" id="est-nombre" name="nombre" minlength="6" maxlength="96"
+                placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -58,11 +66,13 @@
             </div>
             <div class="campo">
               <label for="est-numeroDocumento">Número de documento <span class="obligatorio">*</span></label>
-              <input type="text" id="est-numeroDocumento" name="numeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
+              <input type="text" id="est-numeroDocumento" name="numeroDocumento" minlength="5" maxlength="20"
+                placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-lugarExpedicion">Lugar de expedición del documento <span class="obligatorio">*</span></label>
+              <label for="est-lugarExpedicion">Lugar de expedición del documento <span
+                  class="obligatorio">*</span></label>
               <input type="text" id="est-lugarExpedicion" name="lugarExpedicion" maxlength="32" placeholder="Municipio">
               <small class="error-msg"></small>
             </div>
@@ -79,12 +89,14 @@
           <div class="campos">
             <div class="campo">
               <label for="est-idEstudiantil">ID estudiantil <span class="obligatorio">*</span></label>
-              <input type="text" id="est-idEstudiantil" name="idEstudiantil" minlength="9" maxlength="11" placeholder="U01234567">
+              <input type="text" id="est-idEstudiantil" name="idEstudiantil" minlength="9" maxlength="11"
+                placeholder="U01234567">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-cohorte">Cohorte <span class="obligatorio">*</span></label>
-              <input type="text" id="est-cohorte" name="cohorte" minlength="5" maxlength="20" placeholder="Solo números">
+              <input type="text" id="est-cohorte" name="cohorte" minlength="5" maxlength="20"
+                placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -100,18 +112,21 @@
           <div class="campos">
             <div class="campo">
               <label for="est-telefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="est-telefono" name="telefono" minlength="10" maxlength="20" placeholder="Solo números">
+              <input type="tel" id="est-telefono" name="telefono" minlength="10" maxlength="20"
+                placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-correo">Correo electrónico <span class="obligatorio">*</span></label>
-              <input type="email" id="est-correo" name="correo" minlength="16" maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="estudiante@unab.edu.co">
+              <input type="email" id="est-correo" name="correo" minlength="16" maxlength="48"
+                pattern=".+@unab\.edu\.co$" placeholder="estudiante@unab.edu.co">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-eps">EPS <span class="obligatorio">*</span></label>
-                <input type="text" id="est-eps" name="eps" list="datalist-eps" maxlength="60" placeholder="Entidad Promotora de Salud" autocomplete="off">
-                <datalist id="datalist-eps">
+              <input type="text" id="est-eps" name="eps" list="datalist-eps" maxlength="60"
+                placeholder="Entidad Promotora de Salud" autocomplete="off">
+              <datalist id="datalist-eps">
                 <option value="AIC EPS-I">Asociación Indígena del Cauca</option>
                 <option value="Aliansalud"></option>
                 <option value="Anas Wayuu">Anas Wayuu EPS-I</option>
@@ -150,12 +165,14 @@
           <div class="campos">
             <div class="campo">
               <label for="est-contactoEmergenciaNombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="est-contactoEmergenciaNombre" name="contactoEmergenciaNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
+              <input type="text" id="est-contactoEmergenciaNombre" name="contactoEmergenciaNombre" minlength="6"
+                maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-contactoEmergenciaTelefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="est-contactoEmergenciaTelefono" name="contactoEmergenciaTelefono" minlength="10" maxlength="20" placeholder="Solo números">
+              <input type="tel" id="est-contactoEmergenciaTelefono" name="contactoEmergenciaTelefono" minlength="10"
+                maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -171,8 +188,14 @@
         <div class="tabla-cabecera">
           <h3>Estudiantes registrados</h3>
           <span class="badge" id="badge-estudiantes">0</span>
-          <button type="button" class="btn-secundario btn-tabla" id="cargar-estudiante" title="Cargar estudiantes desde un archivo .xlsx o .csv">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <button type="button" class="btn-secundario btn-tabla" id="cargar-estudiante"
+            title="Cargar estudiantes desde un archivo .xlsx o .csv">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
             Cargar datos
           </button>
         </div>
@@ -214,7 +237,7 @@
           <div class="campos">
             <div class="campo">
               <label for="emp-nombre">Nombre<span class="obligatorio">*</span></label>
-              <input type="text" id="emp-nombre" name="nombre" minlength="2" maxlength="48" placeholder="Registrado en Cámara de Comercio">
+              <input type="text" id="emp-nombre" name="nombre" minlength="2" maxlength="48" placeholder="Razón social">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -248,7 +271,8 @@
             </div>
             <div class="campo">
               <label for="emp-direccion">Dirección <span class="obligatorio">*</span></label>
-              <input type="text" id="emp-direccion" name="direccion" minlength="8" maxlength="128" placeholder="Av 42 #48 - 11, Bucaramanga">
+              <input type="text" id="emp-direccion" name="direccion" minlength="8" maxlength="128"
+                placeholder="Av 42 #48 - 11, Bucaramanga">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -270,7 +294,8 @@
           <div class="campos">
             <div class="campo">
               <label for="emp-representanteLegalNombre">Nombre completo</label>
-              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
+              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" minlength="6"
+                maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -285,7 +310,8 @@
             </div>
             <div class="campo">
               <label for="emp-representanteLegalNumeroDocumento">Número de documento</label>
-              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
+              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento"
+                minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -301,8 +327,14 @@
         <div class="tabla-cabecera">
           <h3>Empresas registradas</h3>
           <span class="badge" id="badge-empresas">0</span>
-          <button type="button" class="btn-secundario btn-tabla" id="cargar-empresa" title="Cargar empresas desde un archivo .xlsx o .csv">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <button type="button" class="btn-secundario btn-tabla" id="cargar-empresa"
+            title="Cargar empresas desde un archivo .xlsx o .csv">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
             Cargar datos
           </button>
         </div>
@@ -344,18 +376,22 @@
           <legend>Vinculación y contexto</legend>
           <div class="campos">
             <div class="campo">
-              <label>Estudiante <span class="obligatorio">*</span><input type="text" id="pra-estudiante" name="estudiante" list="datalist-estudiantes" maxlength="96" placeholder="Nombre del estudiante" autocomplete="off"></label>
+              <label>Estudiante <span class="obligatorio">*</span><input type="text" id="pra-estudiante"
+                  name="estudiante" list="datalist-estudiantes" maxlength="96" placeholder="Nombre del estudiante"
+                  autocomplete="off"></label>
               <small class="error-msg"></small>
             </div>
             <datalist id="datalist-estudiantes"></datalist>
             <div class="campo">
-              <label>Empresa <span class="obligatorio">*</span><input type="text" id="pra-empresa" name="empresa" list="datalist-empresas" maxlength="48" placeholder="Nombre de la empresa" autocomplete="off"></label>
+              <label>Empresa <span class="obligatorio">*</span><input type="text" id="pra-empresa" name="empresa"
+                  list="datalist-empresas" maxlength="48" placeholder="Nombre de la empresa" autocomplete="off"></label>
               <small class="error-msg"></small>
             </div>
             <datalist id="datalist-empresas"></datalist>
             <div class="campo">
               <label for="pra-periodoAcademico">Periodo académico <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" minlength="4" maxlength="10" placeholder="Solo números">
+              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" minlength="4" maxlength="10"
+                placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -365,7 +401,8 @@
             </div>
             <div class="campo">
               <label for="pra-cursoPractica">Curso de práctica <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-cursoPractica" name="cursoPractica" minlength="3" maxlength="32" placeholder="Nombre del curso">
+              <input type="text" id="pra-cursoPractica" name="cursoPractica" minlength="3" maxlength="32"
+                placeholder="Nombre del curso">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -399,7 +436,8 @@
             </div>
             <div class="campo">
               <label for="pra-areaDesarrollo">Área de desarrollo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" minlength="3" maxlength="48" placeholder="Según responsabilidades">
+              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" minlength="3" maxlength="48"
+                placeholder="Según responsabilidades">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -420,7 +458,8 @@
             </div>
             <div class="campo">
               <label for="pra-duracionSemanas">Duración (semanas)</label>
-              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" readonly placeholder="Calculada automáticamente">
+              <input type="number" id="pra-duracionSemanas" name="duracionSemanas" readonly
+                placeholder="Calculada automáticamente">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -430,7 +469,8 @@
             </div>
             <div class="campo">
               <label for="pra-auxilioEconomico">Auxilio económico (mensual)</label>
-              <input type="text" id="pra-auxilioEconomico" name="auxilioEconomico" maxlength="12" inputmode="numeric" placeholder="Pesos colombianos">
+              <input type="text" id="pra-auxilioEconomico" name="auxilioEconomico" maxlength="12" inputmode="numeric"
+                placeholder="Pesos colombianos">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -484,8 +524,9 @@
           <div class="campos">
             <div class="campo">
               <label for="pra-arl">ARL <span class="obligatorio">*</span></label>
-                <input type="text" id="pra-arl" name="arl" list="datalist-arl" maxlength="60" placeholder="Administradora de Riesgos Laborales" autocomplete="off">
-                <datalist id="datalist-arl">
+              <input type="text" id="pra-arl" name="arl" list="datalist-arl" maxlength="60"
+                placeholder="Administradora de Riesgos Laborales" autocomplete="off">
+              <datalist id="datalist-arl">
                 <option value="Colmena">Colmena Seguros</option>
                 <option value="Colpatria">AXA Colpatria</option>
                 <option value="Equidad">La Equidad Seguros</option>
@@ -529,16 +570,19 @@
           <div class="campos">
             <div class="campo">
               <label for="pra-tutorEmpresarialNombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-tutorEmpresarialNombre" name="tutorEmpresarialNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
+              <input type="text" id="pra-tutorEmpresarialNombre" name="tutorEmpresarialNombre" minlength="6"
+                maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-tutorEmpresarialCargo">Cargo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-tutorEmpresarialCargo" name="tutorEmpresarialCargo" minlength="3" maxlength="64" placeholder="Rol en la empresa">
+              <input type="text" id="pra-tutorEmpresarialCargo" name="tutorEmpresarialCargo" minlength="3"
+                maxlength="64" placeholder="Rol en la empresa">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento <span class="obligatorio">*</span></label>
+              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento <span
+                  class="obligatorio">*</span></label>
               <select id="pra-tutorEmpresarialTipoDocumento" name="tutorEmpresarialTipoDocumento">
                 <option value="">Seleccione…</option>
                 <option value="CC">Cédula de Ciudadanía</option>
@@ -548,18 +592,22 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento" minlength="5" maxlength="20" placeholder="Solo números">
+              <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento <span
+                  class="obligatorio">*</span></label>
+              <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento"
+                minlength="5" maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-tutorEmpresarialTelefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="pra-tutorEmpresarialTelefono" name="tutorEmpresarialTelefono" minlength="10" maxlength="20" placeholder="Solo números">
+              <input type="tel" id="pra-tutorEmpresarialTelefono" name="tutorEmpresarialTelefono" minlength="10"
+                maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-tutorEmpresarialCorreo">Correo electrónico <span class="obligatorio">*</span></label>
-              <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" minlength="8" maxlength="48" placeholder="tutor@empresa.com">
+              <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" minlength="8"
+                maxlength="48" placeholder="tutor@empresa.com">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -570,22 +618,26 @@
           <div class="campos">
             <div class="campo">
               <label for="pra-profesorMonitorNombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" minlength="6" maxlength="96" placeholder="Nombres y Apellidos">
+              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" minlength="6"
+                maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-profesorMonitorTelefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" minlength="10" maxlength="20" placeholder="Solo números">
+              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" minlength="10"
+                maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-profesorMonitorExtensionInstitucional">Extensión institucional</label>
-              <input type="tel" id="pra-profesorMonitorExtensionInstitucional" name="profesorMonitorExtensionInstitucional" maxlength="4" placeholder="Solo números">
+              <input type="tel" id="pra-profesorMonitorExtensionInstitucional"
+                name="profesorMonitorExtensionInstitucional" maxlength="4" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="pra-profesorMonitorCorreo">Correo electrónico <span class="obligatorio">*</span></label>
-              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" minlength="16" maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="docente@unab.edu.co">
+              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" minlength="16"
+                maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="docente@unab.edu.co">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -639,7 +691,8 @@
     </div>
   </div>
 
-  <div class="modal-fondo oculto" id="modal-documentos-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-documentos-titulo">
+  <div class="modal-fondo oculto" id="modal-documentos-fondo" role="dialog" aria-modal="true"
+    aria-labelledby="modal-documentos-titulo">
     <div class="modal modal-documentos">
       <h3 id="modal-documentos-titulo">Generar documentos</h3>
       <p class="modal-subtitulo" id="modal-documentos-subtitulo"></p>
@@ -657,13 +710,19 @@
     </div>
   </div>
 
-  <div class="modal-fondo oculto" id="modal-importar-fondo" role="dialog" aria-modal="true" aria-labelledby="modal-importar-titulo">
+  <div class="modal-fondo oculto" id="modal-importar-fondo" role="dialog" aria-modal="true"
+    aria-labelledby="modal-importar-titulo">
     <div class="modal modal-importar">
       <h3 id="modal-importar-titulo">Cargar datos</h3>
       <p class="modal-subtitulo" id="modal-importar-subtitulo"></p>
       <label class="importar-zona" id="importar-zona" for="importar-archivo" tabindex="0">
         <input type="file" id="importar-archivo" accept=".csv,.xls,.xlsx" hidden>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
         <span id="importar-zona-texto">Haga clic para seleccionar un archivo .xlsx o .csv</span>
       </label>
       <p class="importar-aviso oculto" id="importar-aviso"></p>
@@ -684,4 +743,5 @@
   </noscript>
 
 </body>
+
 </html>

@@ -83,6 +83,7 @@ export const ESQUEMA_DATOS = {
       { nombre: 'diasTrabajo', tipo: 'lista', descripcion: 'Días de la semana en que se labora (ej.: ["Lunes","Miércoles","Viernes"]).' },
       { nombre: 'jornadaManana', tipo: 'jornada', descripcion: 'Jornada de la mañana { inicio, fin } en formato HH:MM, o null si no aplica.' },
       { nombre: 'jornadaTarde', tipo: 'jornada', descripcion: 'Jornada de la tarde { inicio, fin } en formato HH:MM, o null si no aplica.' },
+      { nombre: 'horario', tipo: 'texto', descripcion: 'Horario de la práctica formateado: los días se agrupan («martes a jueves») cuando son consecutivos o se enumeran con «y» («lunes, martes y jueves») cuando no, seguidos de los rangos de la jornada (ej.: «martes a jueves de 08:00 a 12:00 y de 14:00 a 18:00», o «lunes a viernes de 08:00 a 12:00» con un solo bloque); lo arma la aplicación al armar los datos.' },
       { nombre: 'dedicacionHoras', tipo: 'numero', descripcion: 'Horas semanales de dedicación.' },
       { nombre: 'auxilioEconomico', tipo: 'numero', descripcion: 'Auxilio económico mensual en pesos colombianos (COP).' },
       { nombre: 'duracionSemanas', tipo: 'numero', descripcion: 'Duración de la práctica en semanas (calculada de las fechas).' },

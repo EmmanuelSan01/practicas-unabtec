@@ -28,6 +28,8 @@ const PATRONES_MARCADOR = [
   /número de (\S+) \1/,
   /Nombre del estudiante/,
   /Nombre de la facultad/,
+  /Escenario de formación/,
+  /Escenario de práctica/,
   /Lugar de expedición del documento/,
   /Número de documento/,
   /tipo de documento/,
@@ -90,10 +92,11 @@ function celdaEsContinua(xml, inicioTc) {
 
 /**
  * Enumera en orden de documento cada párrafo de un XML de Word, con su texto,
- * clasificación, marcadores de relleno, posición de tabla/fila/celda y los
- * offsets exactos del fragmento bruto (para reescribirlo sin reinterpretarlo).
+ * clasificación, marcadores de relleno, títulos internos de los controles de
+ * contenido (alias del SDT), posición de tabla/fila/celda y los offsets exactos
+ * del fragmento bruto (para reescribirlo sin reinterpretarlo).
  * @param {string} xml - Contenido de word/document.xml (o header/footer).
- * @returns {Array<{ inicio: number, fin: number, texto: string, clasificacion: string, marcadores: string[] | null, enCelda: boolean, tabla: number, fila: number, celda: number, celdaContinua: boolean }>}
+ * @returns {Array<{ inicio: number, fin: number, texto: string, clasificacion: string, marcadores: string[] | null, alias: string[], enCelda: boolean, tabla: number, fila: number, celda: number, celdaContinua: boolean }>}
  */
 export function enumerarParrafos(xml) {
   const regexEstructura = /<w:tbl\b[^>]*?>|<\/w:tbl>|<w:tr\b[^>]*?>|<\/w:tr>|<w:tc\b[^>]*?>|<\/w:tc>|<w:p\b[^>]*?(?:\/>|>[\s\S]*?<\/w:p>)/g;
@@ -115,6 +118,9 @@ export function enumerarParrafos(xml) {
         texto,
         clasificacion,
         marcadores: clasificacion === 'marcador' ? encontrarMarcadores(texto) : null,
+        // Título interno de cada control de contenido (alias del SDT): la
+        // etiqueta más fiable de la ranura, p. ej. «Razón social del escenario».
+        alias: [...token.matchAll(/<w:alias w:val="([^"]*)"/g)].map((coincide) => coincide[1]),
         enCelda: Boolean(nivel),
         tabla: nivel ? nivel.id : -1,
         fila: nivel ? nivel.fila : -1,
@@ -234,9 +240,16 @@ function estructuraDocx(archivosZip, rutas) {
       const contexto = bloque.enCelda
         ? {
           izquierda: textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda - 1}`) || '',
+          // Texto de la celda a la derecha: identifica las casillas de selección,
+          // que traen el valor impreso (p. ej. el tipo de vinculación) a su derecha.
+          derecha: textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda + 1}`) || '',
           arriba: textosCelda.get(`${bloque.tabla}:${bloque.fila - 1}:${bloque.celda}`) || '',
         }
         : { anterior };
+      // El título interno del control de Word nombra la ranura — pero solo
+      // cuando el párrafo tiene un único control: con varios, la lista
+      // completa confunde más de lo que aclara (párrafo 8 de FO-37).
+      if (bloque.alias && bloque.alias.length === 1) contexto.alias = bloque.alias[0];
 
       // Un párrafo con marcadores aporta un candidato por patrón de relleno
       // (documento:8#1, documento:8#2…); el resto aporta un candidato único.

@@ -29,6 +29,34 @@ function resolverRuta(datos, ruta) {
   return ruta.split('.').reduce((obj, clave) => (obj == null ? undefined : obj[clave]), datos);
 }
 
+/** Texto comparable: minúsculas, sin tildes y con espacios compactados. */
+function normalizarComparacion(texto) {
+  return String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** ¿El valor del campo corresponde al tipo impreso junto a la casilla? La
+ *  comparación es por contención de palabras normalizadas (sin mayúsculas,
+ *  tildes ni puntuación, en ambas direcciones): los valores de la aplicación
+ *  no siempre repiten el texto literal del formato («Contrato de Aprendizaje
+ *  SENA» impreso como «Contrato SENA»; «Convenio de cooperación» como «Convenio»). */
+function coincideCasilla(valor, etiqueta) {
+  if (!etiqueta) return false;
+  const palabras = (texto) => normalizarComparacion(texto)
+    .replace(/[^a-z0-9ñ\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const delValor = palabras(valor);
+  const deLaEtiqueta = palabras(etiqueta);
+  if (!delValor.length || !deLaEtiqueta.length) return false;
+  const contiene = (pequenas, grandes) => pequenas.every((palabra) => grandes.includes(palabra));
+  return contiene(deLaEtiqueta, delValor) || contiene(delValor, deLaEtiqueta);
+}
+
 // Aplica una transformación del menú cerrado al valor resuelto.
 function aplicarTransformacion(crudo, transformacion, ruta) {
   switch (transformacion) {
@@ -59,6 +87,8 @@ function aplicarTransformacion(crudo, transformacion, ruta) {
     case 'si_no':
       return crudo ? 'Sí' : 'No';
     case 'x':
+      // Booleanos: X si es verdadero. Los valores textuales nunca llegan aquí:
+      // diligenciar() los difiere como casillas condicionales al escritor.
       return crudo ? 'X' : null;
     case 'lista':
       return Array.isArray(crudo) ? crudo.join(', ') : String(crudo);
@@ -70,13 +100,6 @@ function aplicarTransformacion(crudo, transformacion, ruta) {
     default:
       return crudo == null ? null : String(crudo);
   }
-}
-
-// Resuelve una entrada del mapa contra los datos; null si no hay valor.
-function resolverValor(entrada, datos) {
-  const crudo = resolverRuta(datos, entrada.ruta);
-  if (crudo === null || crudo === undefined || crudo === '') return null;
-  return aplicarTransformacion(crudo, entrada.transformacion, entrada.ruta);
 }
 
 // ==========================================
@@ -192,7 +215,8 @@ function diligenciarDocx(buffer, escrituras) {
   const archivosZip = unzipSync(new Uint8Array(buffer));
 
   const porArchivo = new Map();
-  for (const { entrada, valor } of escrituras) {
+  for (const escritura of escrituras) {
+    const entrada = escritura.entrada;
     const objetivo = parsearObjetivoDocx(entrada.objetivo);
     if (!objetivo) {
       console.warn(`[motor] Objetivo docx no reconocido: '${entrada.objetivo}'.`);
@@ -201,7 +225,12 @@ function diligenciarDocx(buffer, escrituras) {
     if (!porArchivo.has(objetivo.nombre)) porArchivo.set(objetivo.nombre, new Map());
     const porIndice = porArchivo.get(objetivo.nombre);
     if (!porIndice.has(objetivo.indice)) porIndice.set(objetivo.indice, []);
-    porIndice.get(objetivo.indice).push({ numero: objetivo.numero, valor });
+    porIndice.get(objetivo.indice).push({
+      numero: objetivo.numero,
+      valor: escritura.valor,
+      entrada,
+      casillaCondicional: escritura.casillaCondicional || false,
+    });
   }
 
   const rutaPorNombre = new Map(rutasDocx(archivosZip).map((r) => [r.nombre, r.ruta]));
@@ -217,6 +246,16 @@ function diligenciarDocx(buffer, escrituras) {
     let xml = strFromU8(archivosZip[ruta]);
     const bloques = enumerarParrafos(xml);
 
+    // Texto acumulado por celda: permite leer el tipo impreso a la derecha de
+    // las casillas de selección condicionales (p. ej. «Contrato laboral»).
+    const textosCelda = new Map();
+    for (const bloque of bloques) {
+      if (!bloque.enCelda || !bloque.texto) continue;
+      const clave = `${bloque.tabla}:${bloque.fila}:${bloque.celda}`;
+      const previo = textosCelda.get(clave) || '';
+      textosCelda.set(clave, previo ? `${previo} ${bloque.texto}` : bloque.texto);
+    }
+
     // De último a primero para no mover los offsets de los anteriores; todas
     // las escrituras de un mismo párrafo se aplican antes de reinsertarlo.
     const indices = [...porIndice.keys()].sort((a, b) => b - a);
@@ -228,11 +267,25 @@ function diligenciarDocx(buffer, escrituras) {
       }
       const items = porIndice.get(indice);
       let fragmento = xml.slice(bloque.inicio, bloque.fin);
+      let escritosParrafo = 0;
       for (const item of items) {
+        // Casilla condicional: se marca con X solo cuando el valor del campo
+        // corresponde al tipo impreso en la celda de la derecha.
+        if (item.casillaCondicional) {
+          const etiquetaDerecha = bloque.enCelda
+            ? textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda + 1}`) || ''
+            : '';
+          if (!coincideCasilla(item.valor, etiquetaDerecha)) {
+            console.log(`[motor] '${item.entrada.objetivo}' no corresponde al valor '${item.valor}'; la casilla no se marca.`);
+            continue;
+          }
+          item.valor = 'X';
+        }
         fragmento = escribirEnBloque(fragmento, bloque, item.numero, item.valor);
+        escritosParrafo += 1;
       }
       xml = xml.slice(0, bloque.inicio) + fragmento + xml.slice(bloque.fin);
-      escritos += items.length;
+      escritos += escritosParrafo;
     }
     archivosZip[ruta] = strToU8(xml);
   }
@@ -333,8 +386,16 @@ function diligenciarXlsx(buffer, escrituras) {
   const hojas = listarHojas(archivosZip);
   const compartidos = textosCompartidos(archivosZip);
 
+  // Las casillas condicionales comparan con el tipo impreso a la derecha de la
+  // celda, algo que hoy solo sabe resolver el escritor de Word.
+  const aplicables = escrituras.filter((escritura) => {
+    if (!escritura.casillaCondicional) return true;
+    console.warn(`[motor] '${escritura.entrada.objetivo}': casilla condicional sin soporte en xlsx; no se marca.`);
+    return false;
+  });
+
   const porHoja = new Map();
-  for (const { entrada, valor } of escrituras) {
+  for (const { entrada, valor } of aplicables) {
     // El id de un área combinada es su rango; se escribe en el ancla (primera celda).
     const coincide = entrada.objetivo.match(/^hoja(\d+)!([A-Z]+[0-9]+)(?::[A-Z]+[0-9]+)?$/);
     if (!coincide) {
@@ -385,7 +446,22 @@ function diligenciarXlsx(buffer, escrituras) {
 export function diligenciar(bufferPlantilla, extension, mapa, datos) {
   const escrituras = [];
   for (const entrada of mapa.entradas || []) {
-    const valor = resolverValor(entrada, datos);
+    const crudo = resolverRuta(datos, entrada.ruta);
+    if (crudo === null || crudo === undefined || crudo === '') {
+      console.warn(`[motor] Sin dato para '${entrada.ruta}' (${entrada.objetivo}): se deja en blanco.`);
+      continue;
+    }
+
+    // Casilla de selección con valor textual (p. ej. el tipo de vinculación):
+    // la X no puede decidirse aquí, porque depende del tipo impreso junto a
+    // la casilla en el propio documento. La escritura viaja pendiente y el
+    // escritor la resuelve comparando (solo .docx tiene vecino derecho).
+    if (entrada.transformacion === 'x' && typeof crudo !== 'boolean') {
+      escrituras.push({ entrada, valor: String(crudo), casillaCondicional: true });
+      continue;
+    }
+
+    const valor = aplicarTransformacion(crudo, entrada.transformacion, entrada.ruta);
     if (valor === null || valor === undefined || valor === '') {
       console.warn(`[motor] Sin dato para '${entrada.ruta}' (${entrada.objetivo}): se deja en blanco.`);
       continue;

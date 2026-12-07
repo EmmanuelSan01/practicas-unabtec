@@ -239,6 +239,49 @@ function calcularDuracionMeses(duracionSemanas) {
   return Math.round((duracionSemanas / 4) * 10) / 10;
 }
 
+/** Orden canónico de los días de la semana. */
+const ORDEN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+/**
+ * Formatea el horario de la práctica para los documentos: los días se
+ * agrupan («martes a jueves») cuando son consecutivos o se enumeran con «y»
+ * antes del último («lunes, martes y jueves») cuando no, y a continuación
+ * vienen los rangos de la jornada.
+ * Ej.: «martes a jueves de 08:00 a 12:00 y de 14:00 a 18:00», o
+ * «lunes a viernes de 08:00 a 12:00» cuando hay un solo bloque horario.
+ * @returns {string|null} El horario formateado o null si no hay días.
+ */
+function formatearHorario(diasTrabajo, jornadaManana, jornadaTarde) {
+  const dias = [...new Set(
+    (Array.isArray(diasTrabajo) ? diasTrabajo : [])
+      .map((dia) => String(dia).trim().toLowerCase())
+      .filter(Boolean)
+  )].sort((a, b) => {
+    const posicionA = ORDEN_DIAS.findIndex((dia) => dia.toLowerCase() === a);
+    const posicionB = ORDEN_DIAS.findIndex((dia) => dia.toLowerCase() === b);
+    return (posicionA === -1 ? 99 : posicionA) - (posicionB === -1 ? 99 : posicionB);
+  });
+  if (!dias.length) return null;
+
+  const posiciones = dias.map((dia) => ORDEN_DIAS.findIndex((diaCanonico) => diaCanonico.toLowerCase() === dia));
+  const consecutivos = dias.length >= 2
+    && posiciones.every((posicion, i) => posicion !== -1 && (i === 0 || posicion === posiciones[i - 1] + 1));
+
+  let textoDias;
+  if (dias.length === 1) {
+    textoDias = dias[0];
+  } else if (consecutivos) {
+    textoDias = `${dias[0]} a ${dias[dias.length - 1]}`;
+  } else {
+    textoDias = `${dias.slice(0, -1).join(', ')} y ${dias[dias.length - 1]}`;
+  }
+
+  const rangos = [];
+  if (jornadaManana && jornadaManana.inicio && jornadaManana.fin) rangos.push(`de ${jornadaManana.inicio} a ${jornadaManana.fin}`);
+  if (jornadaTarde && jornadaTarde.inicio && jornadaTarde.fin) rangos.push(`de ${jornadaTarde.inicio} a ${jornadaTarde.fin}`);
+  return rangos.length ? `${textoDias} ${rangos.join(' y ')}` : textoDias;
+}
+
 /**
  * Calcula la edad en años cumplidos a partir de la fecha de nacimiento.
  * Toma como referencia la fecha actual en el momento de la invocación,
@@ -1267,6 +1310,7 @@ function armarDatosDocumento(practica) {
   const semanas = datos.practica.duracionSemanas ?? calcularDuracionSemanas(practica.fechaInicio, practica.fechaFin);
   datos.practica.duracionSemanas = semanas;
   datos.practica.duracionMeses = calcularDuracionMeses(semanas);
+  datos.practica.horario = formatearHorario(datos.practica.diasTrabajo, datos.practica.jornadaManana, datos.practica.jornadaTarde);
   return datos;
 }
 
