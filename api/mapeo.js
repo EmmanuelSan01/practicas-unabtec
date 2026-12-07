@@ -11,7 +11,11 @@ const TRANSFORMACIONES_VALIDAS = new Set(TRANSFORMACIONES);
 
 const NOMBRE_ESQUEMA = 'mapa_diligenciamiento';
 const MAX_TOKENS_SALIDA = 4096;
-const MAX_INTENTOS = 2;
+// Intento 1 en limpio; 2, con la retroalimentación del diagnóstico; 3, otra vez
+// en limpio: reintentar CON retroalimentación degrada la respuesta de este
+// modelo (repetía la ruta 16 veces tras el reproche), pero otra corrida fresca
+// aprovecha la varianza entre corridas.
+const MAX_INTENTOS = 3;
 const URL_BASE_POR_DEFECTO = 'https://generativelanguage.googleapis.com/v1beta/openai/';
 const MODELO_POR_DEFECTO = 'gemini-3-flash-preview';
 
@@ -73,7 +77,7 @@ function mensajeSistema(esquema, rutas) {
     Eres un asistente que mapea espacios diligenciables de formularios institucionales (Word o Excel) con los campos de un esquema de datos JSON.
     Recibirás "documento": { codigo, version, candidatos }, donde cada candidato es un espacio diligenciable con su id, su tipo y el contexto (texto de la etiqueta vecina). El esquema con las entidades y sus campos descritos está al final de este mensaje.
     Tipos de candidato:
-    - "celda": ranura vacía junto a una etiqueta (en contexto.izquierda, contexto.arriba o —en Word— contexto.derecha, el texto de la celda de la derecha; en Excel, contexto.columna lista las demás etiquetas de esa columna: úsalo para identificar el bloque, p. ej. estudiante vs. tutor vs. profesor monitor). Cuando el id es un rango (hoja0!B13:C13) la ranura es un área combinada del formato: prefíerela sobre celdas sueltas que compartan la misma etiqueta. Si contexto.alias aparece, es el título interno del control de Word (p. ej. «Razón social del escenario»): úsalo como etiqueta del campo — manda sobre el texto circundante. Las casillas de selección (celdas vacías con el valor impreso a su derecha, p. ej. «Convenio», «Contrato laboral») SÍ se mapean: una entrada por casilla, todas al mismo campo con la transformación "x" — o con "x_izquierda" cuando el valor impreso está a la IZQUIERDA de la casilla — y el escritor marcará únicamente la que coincida con el dato.
+    - "celda": ranura vacía junto a una etiqueta (en contexto.izquierda, contexto.arriba o —en Word— contexto.derecha, el texto de la celda de la derecha; en Excel, contexto.columna lista las demás etiquetas de esa columna: úsalo para identificar el bloque, p. ej. estudiante vs. tutor vs. profesor monitor). Con texto a ambos lados, la etiqueta de una celda es la que nombra SU dato: un rótulo a la derecha que termina en «:» pertenece a la celda siguiente, no a esta (solo el valor impreso de una casilla de selección, sin «:», se lee a la derecha). Cuando el id es un rango (hoja0!B13:C13) la ranura es un área combinada del formato: prefíerela sobre celdas sueltas que compartan la misma etiqueta. Si contexto.alias aparece, es el título interno del control de Word (p. ej. «Razón social del escenario»): úsalo como etiqueta del campo — manda sobre el texto circundante. Las casillas de selección (celdas vacías con el valor impreso a su derecha, p. ej. «Convenio», «Contrato laboral») SÍ se mapean: una entrada por casilla, todas al mismo campo con la transformación "x" — o con "x_izquierda" cuando el valor impreso está a la IZQUIERDA de la casilla — y el escritor marcará únicamente la que coincida con el dato.
     - "vacio": párrafo vacío del cuerpo, tras una etiqueta (contexto.anterior).
     - "raya": línea de relleno (___).
     - "linea": etiqueta con espacio para completar en el mismo sitio ("Etiqueta: ___" en Word, o una celda tipo "AM:    " en Excel): el valor se escribe a continuación de la etiqueta.
@@ -81,12 +85,12 @@ function mensajeSistema(esquema, rutas) {
     Devuelve "entradas" que relacionen cada espacio diligenciable con exactamente una ruta del esquema y una transformación. Mapea una vez cada campo de los bloques de datos del formato (estudiante, empresa, práctica, tutor empresarial, profesor monitor) y nada más: ni espaciado, ni tablas repetitivas, ni texto libre, ni campos que no estén en el esquema. Ante un espacio genuinamente ambiguo, omítelo: una entrada equivocada daña el documento y una omitida se completa a mano.
     Reglas:
     1. Usa ids y rutas EXACTOS de lo recibido; nunca inventes. Un mismo id no puede repetirse; una misma ruta sí puede mapearse a varios espacios cuando el formato pide ese dato en varios lugares. Los ids con sufijo #n ("document:8#1", "document:8#2") son patrones distintos dentro del mismo párrafo: cada uno se mapea por separado.
-    2. NO repitas un mismo dato en las filas de tablas repetitivas (calendarios por semanas, planes de actividad o rotación por días, listados de varios practicantes, secciones alternativas por tipo de vinculación): si el esquema no tiene el dato concreto de esa fila, déjala vacía. Las casillas de selección no son tablas repetitivas: cada casilla con su valor impreso a la derecha es una opción del MISMO campo y se mapea con "x". Si un área combinada y celdas sueltas comparten la misma etiqueta, mapea solo el área combinada: las celdas sueltas de más son otro practicante u otro periodo.
-    3. Ignora los espacios que no correspondan a ningún campo: firmas, datos del coordinador o de la universidad (nombre, cargo, móvil, e-mail del responsable del programa), facultad, programa académico, radicados, las columnas SÍ/NO de verificaciones que diligencia el coordinador y las secciones de texto libre que redacta el estudiante (proyecto, necesidad, descripción, entregables, actividades y tareas, objetivos de aprendizaje). Simplemente no los incluyas.
+    2. NO repitas un mismo dato en las filas de tablas repetitivas (calendarios por semanas, planes de actividad o rotación por días, listados de varios practicantes, secciones alternativas por tipo de vinculación): si el esquema no tiene el dato concreto de esa fila, déjala vacía. Las casillas de selección no son tablas repetitivas: cada casilla con su valor impreso a la derecha es una opción del MISMO campo y se mapea con "x". Si un área combinada y celdas sueltas comparten la misma etiqueta, mapea solo el área combinada: las celdas sueltas de más son otro practicante u otro periodo. Si mapeaste una etiqueta "linea", no añadas con la misma ruta el área vacía que la tenga como contexto (la etiqueta suele quedar inmediatamente encima o al lado): es el mismo espacio visual — el valor se escribe a continuación de la etiqueta y el área queda vacía.
+    3. Ignora los espacios que no correspondan a ningún campo: firmas, datos del coordinador o de la universidad (nombre, cargo, móvil, e-mail del responsable del programa), facultad, programa académico, modalidad, radicados, las columnas SÍ/NO de verificaciones que diligencia el coordinador y las secciones de texto libre que redacta el estudiante (proyecto, necesidad, descripción, entregables, actividades y tareas, objetivos de aprendizaje). Simplemente no los incluyas; y sus ranuras vacías tampoco se reutilizan para otros campos (no pongas el semestre o la cohorte junto a «Programa académico:»): quedan en blanco.
     4. Si un candidato sigue pareciendo espaciado o margen del formato, no lo incluyas.
     5. En "marcador" elige la transformación que produzca el texto natural del patrón: "fecha" para patrones tipo DD/MM/AAAA, "fechaLarga" para "DD de MMMM de AAAA", "numero" para "(00,0)", "pesos" para montos.
     6. Transformaciones: "ninguna" por defecto; "mayusculas"/"minusculas" cuando el formato pide el texto en mayúsculas o minúsculas; "fecha" (ISO -> DD/MM/AAAA); "fechaLarga" (ISO -> "D de mes de AAAA"); "pesos" (COP con formato); "numero" (cifra plana); "si_no" (Sí/No); "x" (marcar casilla: con valores booleanos escribe X si es verdadero; con textos —p. ej. el tipo de vinculación— escribe X solo en la casilla cuyo valor impreso a la DERECHA coincida con el dato, de modo que únicamente se marque la opción correcta); "x_izquierda" (igual que "x", pero para casillas cuyo valor impreso está a la IZQUIERDA de la casilla); "lista" (arreglo a texto separado por comas); "jornada" ({ inicio, fin } -> "inicio a fin"); "catalogo" (código a etiqueta, para tipo de documento y nivel de riesgo).
-    7. Antes de elegir la ruta, identifica a qué entidad pertenece el espacio mirando el bloque que lo contiene (en Excel, contexto.columna lista las demás etiquetas del bloque). Cuando haya varios bloques de persona lado a lado, distínguelos por su etiqueta peculiar: el bloque con "CARGO" es el tutor empresarial ("practica.tutorEmpresarial*"), el bloque con "COHORTE" es el estudiante ("estudiante.*") y el bloque con "TELÉFONO INSTITUCIONAL" es el profesor monitor ("practica.profesorMonitor*"). La jornada y la dirección de la organización son "empresa.jornada" y "empresa.direccion". Si ninguna ruta de la lista encaja con la entidad del bloque, no mapees el espacio.
+    7. Antes de elegir la ruta, identifica a qué entidad pertenece el espacio mirando el bloque que lo contiene (en Excel, contexto.columna lista las demás etiquetas del bloque). Cuando haya varios bloques de persona lado a lado, distínguelos por su etiqueta peculiar: el bloque con "CARGO" es el tutor empresarial ("practica.tutorEmpresarial*"), el bloque con "COHORTE" es el estudiante ("estudiante.*") y el bloque con "TELÉFONO INSTITUCIONAL" es el profesor monitor ("practica.profesorMonitor*"). Dentro de un bloque, cada ranura se mapea por su propia etiqueta vecina (p. ej. "NOMBRE COMPLETO" es el nombre, "NÚMERO DE CONTACTO" el teléfono, "CORREO ELECTRÓNICO" el correo); la etiqueta que identifica el bloque no sustituye a las demás. La jornada y la dirección de la organización son "empresa.jornada" y "empresa.direccion". Si ninguna ruta de la lista encaja con la entidad del bloque, no mapees el espacio.
     Rutas válidas del esquema (usa solo estas, escritas exactamente igual): ${rutas.join(', ')}.
     Formato de respuesta: únicamente un objeto JSON {"entradas": [...]}, donde cada entrada es una tupla [id, ruta, transformacion] con el id exacto de un candidato, una ruta válida y una transformación de la lista anterior.
     Ejemplo de formato (ids ficticios, no copies sus rutas): {"entradas":[["hoja9!A1:B1","empresa.nombre","ninguna"],["document:999#1","estudiante.fechaNacimiento","fecha"],["document:888","practica.tipoVinculacion","x"]]}
@@ -225,6 +229,171 @@ function sanidadMapa(entradas, totalCandidatos, descartadas = []) {
     motivo: problemas.join(' y '),
     retroalimentacion: instrucciones.join(' '),
   };
+}
+
+// ==========================================
+// REPARACIONES DETERMINISTAS DEL MAPA
+// ==========================================
+
+/** Texto comparable para las reparaciones: minúsculas, sin tildes, espacios compactados. */
+function normalizarParaReparar(texto) {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+
+/** Región de un id: la hoja en xlsx («hoja2!B13:C13» → «hoja2») o el archivo en docx («header1:7» → «header1»). */
+function regionDeId(id) {
+  const texto = String(id);
+  const corte = texto.search(/[!:]/);
+  return corte === -1 ? texto : texto.slice(0, corte);
+}
+
+/** Contexto comparable de un candidato: la vecindad completa, normalizada. */
+function contextoComparable(candidato) {
+  const { contexto = {} } = candidato;
+  return [
+    contexto.izquierda,
+    contexto.arriba,
+    contexto.derecha,
+    contexto.columna,
+    contexto.anterior,
+  ].map(normalizarParaReparar).join('¦');
+}
+
+/** Referencia de celda de un id xlsx: hoja, columna y fila de origen y fin. */
+function refDeId(id) {
+  const coincide = String(id).match(/^hoja(\d+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
+  if (!coincide) return null;
+  const letrasANumero = (letras) => [...letras].reduce((n, letra) => n * 26 + (letra.charCodeAt(0) - 64), 0);
+  const desde = { col: letrasANumero(coincide[2]), fila: Number(coincide[3]) };
+  const hasta = coincide[4]
+    ? { col: letrasANumero(coincide[4]), fila: Number(coincide[5]) }
+    : desde;
+  return { hoja: coincide[1], desde, hasta, esRango: Boolean(coincide[4]) };
+}
+
+/**
+ * Reparaciones deterministas sobre el mapa recién generado, sin gastar otra
+ * llamada a la IA: corrigen los defectos que el modelo repite corrida tras
+ * corrida (diagnóstico de las regeneraciones del 7-dic):
+ *
+ * 1. Ranura duplicada: el modelo mapea una etiqueta «linea» y además el área
+ *    vacía que la tiene como contexto con la misma ruta (FO-24: la línea
+ *    «Período de práctica:» en H11 y el área H12:L12). Se conserva la linea —
+ *    el motor escribe a continuación de la etiqueta — y se descarta el área.
+ * 2. Misma ranura visual dos veces: dos candidatos de la misma región con
+ *    contexto idéntico comparten la ranura (FO-22: los párrafos 38 y 39 de la
+ *    misma celda). Se conserva el primero.
+ * 3. Celda suelta de la fila de la etiqueta (xlsx): el modelo mapea la celda
+ *    vacía junto a la etiqueta en su MISMA fila (FO-29: C12 junto a «PERIODO
+ *    DE PRÁCTICA:») en lugar del área combinada bajo ella (B13:C13). Se
+ *    promueve la entrada al ancla combinada cuando existe sin mapear, o se
+ *    descarta si el ancla ya está mapeada.
+ *
+ * Se aplican ANTES de la sanidad y no cuentan como errores del modelo.
+ * @param {Array} entradas - Entradas validadas por validarEntradas.
+ * @param {Array} candidatos - Candidatos que vio la IA (con su contexto).
+ * @param {string} [tipo] - Tipo de estructura ('xlsx' habilita la regla 3).
+ * @returns {{ entradas: Array, notas: string[] }}
+ */
+export function repararMapa(entradas, candidatos, tipo = 'xlsx') {
+  const porId = new Map(candidatos.map((candidato) => [candidato.id, candidato]));
+  const notas = [];
+  let resultado = entradas.map((entrada) => ({ ...entrada }));
+  const descartadas = new Set();
+
+  // --- 1. etiqueta «linea» + área que comparte su texto con la misma ruta ---
+  for (const entrada of resultado) {
+    const propia = porId.get(entrada.objetivo);
+    if (!propia || propia.tipo !== 'linea' || descartadas.has(entrada.objetivo)) continue;
+    const etiqueta = normalizarParaReparar(propia.texto);
+    if (!etiqueta) continue;
+    for (const otra of resultado) {
+      if (otra === entrada || otra.ruta !== entrada.ruta || descartadas.has(otra.objetivo)) continue;
+      const candidata = porId.get(otra.objetivo);
+      if (!candidata || candidata === propia) continue;
+      const contexto = candidata.contexto || {};
+      const comparte = [contexto.izquierda, contexto.arriba, contexto.derecha]
+        .some((valor) => valor && normalizarParaReparar(valor).includes(etiqueta));
+      if (comparte) {
+        descartadas.add(otra.objetivo);
+        notas.push(`misma ranura que «${entrada.objetivo}»: fuera «${otra.objetivo}» (${otra.ruta})`);
+      }
+    }
+  }
+
+  // --- 2. misma ranura visual: región y contexto idénticos con la misma ruta ---
+  for (let i = 0; i < resultado.length; i += 1) {
+    const base = porId.get(resultado[i].objetivo);
+    if (!base || descartadas.has(resultado[i].objetivo)) continue;
+    const contextoBase = contextoComparable(base);
+    if (!contextoBase.replace(/¦/g, '')) continue;
+    for (let j = i + 1; j < resultado.length; j += 1) {
+      const otra = resultado[j];
+      if (otra.ruta !== resultado[i].ruta || descartadas.has(otra.objetivo)) continue;
+      if (regionDeId(otra.objetivo) !== regionDeId(resultado[i].objetivo)) continue;
+      const candidata = porId.get(otra.objetivo);
+      if (candidata && contextoComparable(candidata) === contextoBase) {
+        descartadas.add(otra.objetivo);
+        notas.push(`misma ranura que «${resultado[i].objetivo}»: fuera «${otra.objetivo}» (${otra.ruta})`);
+      }
+    }
+  }
+
+  resultado = resultado.filter((entrada) => !descartadas.has(entrada.objetivo));
+
+  // --- 3. celda suelta junto a la etiqueta -> ancla combinada (solo xlsx) ---
+  if (tipo === 'xlsx') {
+    const fuera = new Set();
+    for (const entrada of resultado) {
+      const suelta = porId.get(entrada.objetivo);
+      if (!suelta || suelta.tipo !== 'celda') continue;
+      const refSuelta = refDeId(entrada.objetivo);
+      if (!refSuelta || refSuelta.esRango) continue;
+      const etiquetaIzq = normalizarParaReparar(suelta.contexto?.izquierda);
+      const etiquetaArriba = normalizarParaReparar(suelta.contexto?.arriba);
+      if (!etiquetaIzq && !etiquetaArriba) continue;
+
+      const gemela = candidatos.find((candidato) => {
+        if (candidato.id === entrada.objetivo || candidato.tipo !== 'celda') return false;
+        const ref = refDeId(candidato.id);
+        if (!ref || !ref.esRango || ref.hoja !== refSuelta.hoja) return false;
+        if (Math.abs(ref.desde.fila - refSuelta.desde.fila) > 1) return false;
+        if (refSuelta.desde.col < ref.desde.col || refSuelta.desde.col > ref.hasta.col) return false;
+        const contexto = candidato.contexto || {};
+        return (etiquetaIzq && etiquetaIzq === normalizarParaReparar(contexto.arriba))
+          || (etiquetaArriba && etiquetaArriba === normalizarParaReparar(contexto.izquierda));
+      });
+      if (!gemela) continue;
+
+      const yaMapeada = resultado.some((otra) => otra !== entrada && otra.objetivo === gemela.id && !fuera.has(otra.objetivo));
+      if (yaMapeada) {
+        fuera.add(entrada.objetivo);
+        notas.push(`celda suelta «${entrada.objetivo}» fuera: su ancla combinada «${gemela.id}» ya está mapeada (${entrada.ruta})`);
+      } else {
+        notas.push(`celda suelta «${entrada.objetivo}» promovida al ancla combinada «${gemela.id}» (${entrada.ruta})`);
+        entrada.objetivo = gemela.id;
+      }
+    }
+    resultado = resultado.filter((entrada) => !fuera.has(entrada.objetivo));
+
+    // Dos entradas promovidas al mismo ancla: se conserva la primera.
+    const vistos = new Set();
+    resultado = resultado.filter((entrada) => {
+      if (vistos.has(entrada.objetivo)) {
+        notas.push(`ancla «${entrada.objetivo}» repetida tras promover: se conserva la primera (${entrada.ruta})`);
+        return false;
+      }
+      vistos.add(entrada.objetivo);
+      return true;
+    });
+  }
+
+  return { entradas: resultado, notas };
 }
 
 // ==========================================
@@ -382,12 +551,14 @@ function configuracionIA() {
 }
 
 /**
- * Pide las entradas a la IA con hasta MAX_INTENTOS intentos: si la respuesta no
- * trae JSON válido, el segundo endurece el contrato con el esquema estricto; si
- * el mapa es insano (sobre-mapeo), el segundo corrige con retroalimentación.
- * Siempre devuelve entradas validadas o lanza un error 502 en el último intento.
+ * Pide las entradas a la IA con hasta MAX_INTENTOS intentos: la primera va en
+ * limpio; si el mapa es insano, la segunda corrige con retroalimentación y la
+ * tercera arranca de nuevo en limpio (reintentar con retroalimentación degradó
+ * la respuesta en los diagnósticos reales). Antes de la sanidad, el mapa pasa
+ * por repararMapa, que corrige sin otra llamada los defectos estructurales
+ * recurrentes. Siempre devuelve entradas validadas y reparadas, o lanza 502.
  */
-async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, desactivarThinking }) {
+async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, tipo, desactivarThinking }) {
   const idsCandidatos = new Set(candidatos.map((c) => c.id));
   const rutasValidas = new Set(rutas);
   let usarEstricto = preferirEstricto;
@@ -413,8 +584,12 @@ async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, d
     }
 
     const { validas, descartadas } = validarEntradas(brutas, idsCandidatos, rutasValidas);
-    const diagnostico = sanidadMapa(validas, candidatos.length, descartadas);
-    if (!diagnostico) return validas;
+    const { entradas: reparadas, notas } = repararMapa(validas, candidatos, tipo);
+    if (notas.length > 0) {
+      console.log(`[mapa] ${codigo}: reparaciones automáticas — ${notas.join(' · ')}`);
+    }
+    const diagnostico = sanidadMapa(reparadas, candidatos.length, descartadas);
+    if (!diagnostico) return reparadas;
 
     if (esUltimo) {
       throw crearError(
@@ -424,14 +599,13 @@ async function pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, d
       );
     }
     usarEstricto = false;
-    mensajesIntento = [
-      ...mensajes,
-      {
-        role: 'user',
-        content: diagnostico.retroalimentacion,
-      },
-    ];
-    console.warn(`[mapa] ${codigo}: mapa rechazado (${diagnostico.motivo}); se reintenta con retroalimentación.`);
+    mensajesIntento = intento === 1
+      ? [...mensajes, { role: 'user', content: diagnostico.retroalimentacion }]
+      : mensajes;
+    console.warn(
+      `[mapa] ${codigo}: mapa rechazado (${diagnostico.motivo}); ` +
+      `${intento === 1 ? 'se reintenta con retroalimentación' : 'se reintenta desde cero'}.`
+    );
   }
 }
 
@@ -466,7 +640,7 @@ async function generarMapa(attId, { codigo, version, estructura, esquema, rutas 
     `[mapa] ${codigo}: generando mapa con ${ia.modelo} (attId ${attId}, ${candidatos.length} candidatos, thinking ${desactivarThinking ? 'desactivado' : 'del endpoint'})...`
   );
 
-  const entradas = await pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, desactivarThinking });
+  const entradas = await pedirEntradas({ ia, mensajes, attId, codigo, candidatos, rutas, tipo: estructura.tipo, desactivarThinking });
   if (!entradas.length) {
     throw crearError(
       `La IA no identificó campos diligenciables para '${codigo}'; revisa el prompt o borra cache-plantillas/${attId}/ y reintenta.`,

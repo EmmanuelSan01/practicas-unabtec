@@ -919,6 +919,41 @@ button {
   line-height: 1.55;
 }
 
+/* ---------- Progreso de descarga (modal de documentos) ---------- */
+.descarga-progreso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.progreso-fila {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.progreso-etiqueta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primario-oscuro);
+}
+
+.barra-progreso {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--primario-claro);
+  overflow: hidden;
+}
+
+.barra-relleno {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: var(--primario);
+  transition: width 0.2s linear;
+}
+
 /* ---------- Botones deshabilitados ---------- */
 .btn-primario:disabled,
 .btn-secundario:disabled {

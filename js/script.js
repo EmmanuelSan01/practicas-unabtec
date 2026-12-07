@@ -1206,6 +1206,7 @@ function abrirModalDocumentos(entidad, id) {
   document.getElementById('modal-documentos-subtitulo').textContent =
     `Documentos de la práctica ${descripcionRegistro('practicas', registro)}`;
 
+  ocultarProgresoDescarga();
   renderizarListaDocumentos();
   document.getElementById('modal-documentos-fondo').classList.remove('oculto');
   document.getElementById('check-todos-documentos').focus();
@@ -1362,6 +1363,64 @@ async function descargarDocumento(codigo, datos) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/* ---------- Barras de progreso de la descarga ---------- */
+
+/** Temporizador de la animación del documento en curso. */
+let temporizadorProgreso = null;
+
+/** Muestra la sección de progreso con la barra global en su estado inicial. */
+function iniciarProgresoDescarga(total) {
+  document.getElementById('progreso-global-texto').textContent = `Documentos: 0 de ${total}`;
+  document.getElementById('progreso-global-relleno').style.width = '0%';
+  document.getElementById('progreso-actual-texto').textContent = '';
+  document.getElementById('descarga-progreso').classList.remove('oculto');
+}
+
+/** Lleva la barra global a los documentos ya descargados. */
+function actualizarProgresoGlobal(descargados, total) {
+  document.getElementById('progreso-global-texto').textContent = `Documentos: ${descargados} de ${total}`;
+  document.getElementById('progreso-global-relleno').style.width = `${(descargados / total) * 100}%`;
+}
+
+/** Anima los puntos suspensivos de progreso del documento en curso. */
+function iniciarProgresoDocumento(codigo) {
+  detenerProgresoDocumento();
+  let puntos = 1;
+  const texto = document.getElementById('progreso-actual-texto');
+  texto.textContent = `Diligenciando ${codigo}.`;
+
+  temporizadorProgreso = setInterval(() => {
+    puntos = (puntos % 3) + 1;
+    texto.textContent = `Diligenciando ${codigo}${'.'.repeat(puntos)}`;
+  }, 400);
+}
+
+/** Detiene la animación del documento en curso. */
+function detenerProgresoDocumento() {
+  if (temporizadorProgreso) {
+    clearInterval(temporizadorProgreso);
+    temporizadorProgreso = null;
+  }
+}
+
+/** Indica que el documento en curso finalizó correctamente. */
+function terminarProgresoDocumento() {
+  detenerProgresoDocumento();
+  document.getElementById('progreso-actual-texto').textContent = 'Documento listo.';
+}
+
+/** Indica que el documento en curso falló. */
+function fallarProgresoDocumento() {
+  detenerProgresoDocumento();
+  document.getElementById('progreso-actual-texto').textContent = 'Documento con error.';
+}
+
+/** Oculta la sección de progreso y cancela cualquier animación pendiente. */
+function ocultarProgresoDescarga() {
+  detenerProgresoDocumento();
+  document.getElementById('descarga-progreso').classList.add('oculto');
+}
+
 /** Descarga, uno por uno, los documentos seleccionados en el modal. */
 async function descargarDocumentosSeleccionados() {
   if (descargaDocumentosEnCurso) return;
@@ -1373,6 +1432,7 @@ async function descargarDocumentosSeleccionados() {
 
   descargaDocumentosEnCurso = true;
   actualizarEstadoModalDocumentos();
+  iniciarProgresoDescarga(codigos.length);
 
   let descargados = 0;
   const fallidos = [];
@@ -1380,15 +1440,20 @@ async function descargarDocumentosSeleccionados() {
 
   try {
     for (const codigo of codigos) {
+      iniciarProgresoDocumento(codigo);
       try {
         await descargarDocumento(codigo, datos);
         descargados += 1;
+        terminarProgresoDocumento();
+        actualizarProgresoGlobal(descargados, codigos.length);
       } catch (error) {
         if (error.esConexion) falloDeConexion = true;
         fallidos.push(`${codigo}: ${error.message}`);
+        fallarProgresoDocumento();
       }
     }
   } finally {
+    detenerProgresoDocumento();
     descargaDocumentosEnCurso = false;
     actualizarEstadoModalDocumentos();
   }

@@ -703,6 +703,17 @@
         </label>
       </div>
       <div class="lista-documentos" id="lista-documentos"></div>
+      <div class="descarga-progreso oculto" id="descarga-progreso">
+        <div class="progreso-fila">
+          <span class="progreso-etiqueta" id="progreso-global-texto">Documentos: 0 de 0</span>
+          <div class="barra-progreso" role="progressbar" aria-label="Progreso global de la descarga">
+            <div class="barra-relleno" id="progreso-global-relleno"></div>
+          </div>
+        </div>
+        <div class="progreso-fila">
+          <span class="progreso-etiqueta" id="progreso-actual-texto">Diligenciando...</span>
+        </div>
+      </div>
       <div class="modal-acciones">
         <button type="button" class="btn-secundario" id="modal-documentos-cancelar">Cerrar</button>
         <button type="button" class="btn-primario" id="modal-documentos-descargar" disabled>Descargar</button>
