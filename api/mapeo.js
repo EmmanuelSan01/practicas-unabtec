@@ -264,6 +264,12 @@ function contextoComparable(candidato) {
   ].map(normalizarParaReparar).join('¦');
 }
 
+/** Clave de celda (tabla:fila:celda) para candidatos en celdas de tabla (.docx), o null si no aplica. */
+function identidadCelda(candidato) {
+  if (candidato.tabla == null || candidato.fila == null || candidato.celda == null) return null;
+  return `${candidato.tabla}:${candidato.fila}:${candidato.celda}`;
+}
+
 /** Referencia de celda de un id xlsx: hoja, columna y fila de origen y fin. */
 function refDeId(id) {
   const coincide = String(id).match(/^hoja(\d+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
@@ -274,6 +280,27 @@ function refDeId(id) {
     ? { col: letrasANumero(coincide[4]), fila: Number(coincide[5]) }
     : desde;
   return { hoja: coincide[1], desde, hasta, esRango: Boolean(coincide[4]) };
+}
+
+/** Comprueba si `candidata` (otra entrada) es espacialmente redundante respecto a una etiqueta `linea` (`propia`). */
+function esRedundanteConLinea(idPropia, idOtra, candidata, etiqueta) {
+  if (regionDeId(idOtra) !== regionDeId(idPropia)) return false;
+  const contexto = candidata.contexto || {};
+  const contiene = (valor) => Boolean(valor && normalizarParaReparar(valor).includes(etiqueta));
+
+  const refPropia = refDeId(idPropia);
+  const refOtra = refDeId(idOtra);
+  if (refPropia && refOtra) {
+    const solapaCols = refOtra.desde.col <= refPropia.hasta.col && refOtra.hasta.col >= refPropia.desde.col;
+    const solapaFilas = refOtra.desde.fila <= refPropia.hasta.fila && refOtra.hasta.fila >= refPropia.desde.fila;
+    return (
+      (refOtra.desde.fila === refPropia.hasta.fila + 1 && solapaCols && contiene(contexto.arriba))
+      || (refOtra.desde.col === refPropia.hasta.col + 1 && solapaFilas && contiene(contexto.izquierda))
+      || (refOtra.hasta.col + 1 === refPropia.desde.col && solapaFilas && contiene(contexto.derecha))
+    );
+  }
+
+  return [contexto.izquierda, contexto.arriba, contexto.derecha].some(contiene);
 }
 
 /**
@@ -316,28 +343,26 @@ export function repararMapa(entradas, candidatos, tipo = 'xlsx') {
       if (otra === entrada || otra.ruta !== entrada.ruta || descartadas.has(otra.objetivo)) continue;
       const candidata = porId.get(otra.objetivo);
       if (!candidata || candidata === propia) continue;
-      const contexto = candidata.contexto || {};
-      const comparte = [contexto.izquierda, contexto.arriba, contexto.derecha]
-        .some((valor) => valor && normalizarParaReparar(valor).includes(etiqueta));
-      if (comparte) {
+      if (esRedundanteConLinea(entrada.objetivo, otra.objetivo, candidata, etiqueta)) {
         descartadas.add(otra.objetivo);
         notas.push(`misma ranura que «${entrada.objetivo}»: fuera «${otra.objetivo}» (${otra.ruta})`);
       }
     }
   }
 
-  // --- 2. misma ranura visual: región y contexto idénticos con la misma ruta ---
+  // --- 2. misma ranura visual: región, celda y contexto idénticos con la misma ruta ---
   for (let i = 0; i < resultado.length; i += 1) {
     const base = porId.get(resultado[i].objetivo);
     if (!base || descartadas.has(resultado[i].objetivo)) continue;
+    const celdaBase = identidadCelda(base);
     const contextoBase = contextoComparable(base);
-    if (!contextoBase.replace(/¦/g, '')) continue;
+    if (!celdaBase || !contextoBase.replace(/¦/g, '')) continue;
     for (let j = i + 1; j < resultado.length; j += 1) {
       const otra = resultado[j];
       if (otra.ruta !== resultado[i].ruta || descartadas.has(otra.objetivo)) continue;
       if (regionDeId(otra.objetivo) !== regionDeId(resultado[i].objetivo)) continue;
       const candidata = porId.get(otra.objetivo);
-      if (candidata && contextoComparable(candidata) === contextoBase) {
+      if (candidata && identidadCelda(candidata) === celdaBase && contextoComparable(candidata) === contextoBase) {
         descartadas.add(otra.objetivo);
         notas.push(`misma ranura que «${resultado[i].objetivo}»: fuera «${otra.objetivo}» (${otra.ruta})`);
       }

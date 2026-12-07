@@ -120,6 +120,7 @@ export function enumerarParrafos(xml) {
         marcadores: clasificacion === 'marcador' ? encontrarMarcadores(texto) : null,
         // Título interno de cada control de contenido (alias del SDT): la
         // etiqueta más fiable de la ranura, p. ej. «Razón social del escenario».
+        controles: (token.match(/<w:sdt\b/g) || []).length,
         alias: [...token.matchAll(/<w:alias w:val="([^"]*)"/g)].map((coincide) => coincide[1]),
         enCelda: Boolean(nivel),
         tabla: nivel ? nivel.id : -1,
@@ -249,7 +250,13 @@ function estructuraDocx(archivosZip, rutas) {
       // El título interno del control de Word nombra la ranura — pero solo
       // cuando el párrafo tiene un único control: con varios, la lista
       // completa confunde más de lo que aclara (párrafo 8 de FO-37).
-      if (bloque.alias && bloque.alias.length === 1) contexto.alias = bloque.alias[0];
+      if (bloque.controles === 1 && bloque.alias && bloque.alias.length === 1 && bloque.alias[0]) {
+        contexto.alias = bloque.alias[0];
+      }
+
+      const ubicacionCelda = bloque.enCelda
+        ? { tabla: bloque.tabla, fila: bloque.fila, celda: bloque.celda }
+        : {};
 
       // Un párrafo con marcadores aporta un candidato por patrón de relleno
       // (documento:8#1, documento:8#2…); el resto aporta un candidato único.
@@ -261,6 +268,7 @@ function estructuraDocx(archivosZip, rutas) {
             texto: ventanaDe(bloque.texto, patron),
             patron,
             contexto,
+            ...ubicacionCelda,
           });
         }
         continue;
@@ -271,6 +279,7 @@ function estructuraDocx(archivosZip, rutas) {
         tipo: bloque.enCelda && bloque.clasificacion === 'vacio' ? 'celda' : bloque.clasificacion,
         texto: bloque.texto,
         contexto,
+        ...ubicacionCelda,
       });
     }
     archivos.push({ nombre, total: bloques.length });
