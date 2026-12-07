@@ -87,8 +87,10 @@ function aplicarTransformacion(crudo, transformacion, ruta) {
     case 'si_no':
       return crudo ? 'Sí' : 'No';
     case 'x':
+    case 'x_izquierda':
       // Booleanos: X si es verdadero. Los valores textuales nunca llegan aquí:
-      // diligenciar() los difiere como casillas condicionales al escritor.
+      // diligenciar() los difiere como casillas condicionales al escritor,
+      // que compara con el vecino del lado que indica la transformación.
       return crudo ? 'X' : null;
     case 'lista':
       return Array.isArray(crudo) ? crudo.join(', ') : String(crudo);
@@ -270,12 +272,14 @@ function diligenciarDocx(buffer, escrituras) {
       let escritosParrafo = 0;
       for (const item of items) {
         // Casilla condicional: se marca con X solo cuando el valor del campo
-        // corresponde al tipo impreso en la celda de la derecha.
+        // corresponde al tipo impreso junto a la casilla, del lado que indica
+        // la transformación («x»: a la derecha; «x_izquierda»: a la izquierda).
         if (item.casillaCondicional) {
-          const etiquetaDerecha = bloque.enCelda
-            ? textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda + 1}`) || ''
+          const desplazamiento = item.entrada.transformacion === 'x_izquierda' ? -1 : 1;
+          const etiqueta = bloque.enCelda
+            ? textosCelda.get(`${bloque.tabla}:${bloque.fila}:${bloque.celda + desplazamiento}`) || ''
             : '';
-          if (!coincideCasilla(item.valor, etiquetaDerecha)) {
+          if (!coincideCasilla(item.valor, etiqueta)) {
             console.log(`[motor] '${item.entrada.objetivo}' no corresponde al valor '${item.valor}'; la casilla no se marca.`);
             continue;
           }
@@ -455,8 +459,10 @@ export function diligenciar(bufferPlantilla, extension, mapa, datos) {
     // Casilla de selección con valor textual (p. ej. el tipo de vinculación):
     // la X no puede decidirse aquí, porque depende del tipo impreso junto a
     // la casilla en el propio documento. La escritura viaja pendiente y el
-    // escritor la resuelve comparando (solo .docx tiene vecino derecho).
-    if (entrada.transformacion === 'x' && typeof crudo !== 'boolean') {
+    // escritor la resuelve comparando el vecino del lado que indica la
+    // transformación («x»: el impreso está a la derecha; «x_izquierda»: a la
+    // izquierda). Solo .docx tiene vecinos de celda.
+    if ((entrada.transformacion === 'x' || entrada.transformacion === 'x_izquierda') && typeof crudo !== 'boolean') {
       escrituras.push({ entrada, valor: String(crudo), casillaCondicional: true });
       continue;
     }
