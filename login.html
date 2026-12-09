@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Inicio de sesión del prototipo de gestión de prácticas académicas de la FETT.">
+  <title>Iniciar sesión · Gestión de Prácticas Académicas</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/login.js" defer></script>
+</head>
+
+<body>
+
+  <header class="cabecera-app">
+    <div class="contenedor">
+      <h1>Gestión de Prácticas Académicas</h1>
+      <p>Facultad de Estudios Técnicos y Tecnológicos · Iniciar sesión</p>
+    </div>
+  </header>
+
+  <main class="contenedor contenedor-sesion">
+    <form class="tarjeta tarjeta-sesion" id="form-login" novalidate>
+      <h2 class="form-titulo">Iniciar sesión</h2>
+      <p class="sesion-subtitulo">Ingresa con tu correo institucional para generar los formatos de práctica.</p>
+
+      <p class="aviso" id="aviso-archivo" hidden>
+        Esta página necesita el servidor: ábrela desde http://localhost:3000 (pnpm dev) para iniciar sesión.
+      </p>
+
+      <div class="campo">
+        <label for="email">Correo institucional <span class="obligatorio">*</span></label>
+        <input type="email" id="email" name="email" placeholder="nombre@unab.edu.co" autocomplete="username" required>
+        <small class="error-msg" id="error-dominio" hidden>El correo debe terminar en @unab.edu.co.</small>
+        <small class="error-msg" id="error-servidor" hidden></small>
+      </div>
+
+      <div class="campo">
+        <label for="contrasena">Contraseña <span class="obligatorio">*</span></label>
+        <input type="password" id="contrasena" name="contrasena" placeholder="••••••••" autocomplete="current-password"
+          required>
+        <small class="error-msg" id="error-contrasena" hidden></small>
+      </div>
+
+      <button type="submit" class="btn-primario btn-sesion" id="btn-ingresar">Ingresar</button>
+
+      <p class="enlace-alterna">¿No tienes cuenta? <a href="registro.html">Regístrate aquí</a></p>
+      <p class="enlace-volver" id="enlace-volver" hidden><a href="index.html">Volver a la aplicación</a></p>
+    </form>
+  </main>
+
+</body>
+
+</html>

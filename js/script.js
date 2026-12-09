@@ -1317,11 +1317,16 @@ function armarDatosDocumento(practica) {
 
 /** Descarga y guarda en el equipo el formato diligenciado, vía POST al servidor local. */
 async function descargarDocumento(codigo, datos) {
+  // La sesión (JWT) viaja en la cabecera; el servidor la exige.
+  const sesion = sesionValida() ? leerSesion() : null;
   let respuesta;
   try {
     respuesta = await fetch('/api/download', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}),
+      },
       body: JSON.stringify({ codigo, datos }),
     });
   } catch {
@@ -1331,6 +1336,12 @@ async function descargarDocumento(codigo, datos) {
   }
 
   if (!respuesta.ok) {
+    // 401: la sesión dejó de servir (expiró o cambió el secreto). Se cierra
+    // para que la cabecera vuelva a ofrecer "Iniciar sesión".
+    if (respuesta.status === 401) {
+      cerrarSesion();
+      actualizarSesionUI();
+    }
     let detalle = `HTTP ${respuesta.status}`;
     try {
       const cuerpo = await respuesta.json();
@@ -2352,10 +2363,92 @@ function configurarModulo(entidad) {
 }
 
 /* ------------------------------------------------------------
-   10. Inicialización
+   10. Sesión (JWT)
+   ------------------------------------------------------------ */
+
+/** Clave de sessionStorage: { nombre, email, token, exp } — nunca la contraseña. */
+const CLAVE_SESION = 'sesionFETT';
+
+/** ¿La app se sirve por http(s)? (sobre file:// no hay servidor ni sesión). */
+const SOBRE_HTTP = window.location.protocol.startsWith('http');
+
+/** Devuelve la sesión guardada en sessionStorage (o null si no se puede leer). */
+function leerSesion() {
+  try {
+    const sesion = JSON.parse(sessionStorage.getItem(CLAVE_SESION) || 'null');
+    return sesion && typeof sesion === 'object' ? sesion : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿Hay sesión guardada y sin expirar? */
+function sesionValida() {
+  const sesion = leerSesion();
+  return Boolean(sesion && sesion.token && sesion.exp && sesion.exp > Math.floor(Date.now() / 1000));
+}
+
+/** Cierra la sesión guardada. */
+function cerrarSesion() {
+  sessionStorage.removeItem(CLAVE_SESION);
+}
+
+/** Pinta la zona de sesión de la cabecera según el estado actual. */
+function actualizarSesionUI() {
+  const zona = document.getElementById('sesion-estado');
+  if (!zona) return;
+  zona.replaceChildren();
+
+  const sesion = sesionValida() ? leerSesion() : null;
+  if (!sesion) {
+    const enlace = document.createElement('a');
+    enlace.className = 'sesion-enlace';
+    enlace.href = 'login.html';
+    enlace.textContent = 'Iniciar sesión';
+    zona.appendChild(enlace);
+    return;
+  }
+
+  const saludo = document.createElement('span');
+  saludo.className = 'sesion-nombre';
+  saludo.textContent = `Hola, ${sesion.nombre || sesion.email}`;
+
+  const salir = document.createElement('button');
+  salir.type = 'button';
+  salir.className = 'btn-salir-sesion';
+  salir.textContent = 'Salir';
+  salir.addEventListener('click', () => {
+    cerrarSesion();
+    if (SOBRE_HTTP) window.location.replace('login.html');
+    else actualizarSesionUI();
+  });
+
+  zona.append(saludo, salir);
+}
+
+/**
+ * Prepara la sesión al abrir la aplicación. Sobre http(s) exige iniciar
+ * sesión (el servidor la exige en /api/download); sobre file:// la app sigue
+ * abierta — los datos viven en localStorage y las descargas ya requieren el
+ * servidor, así que la degradación de file:// no cambia.
+ */
+function configurarSesion() {
+  // Sesión guardada pero vencida: fuera, para no pintar un estado mentiroso.
+  if (leerSesion() && !sesionValida()) cerrarSesion();
+
+  if (SOBRE_HTTP && !sesionValida()) {
+    window.location.replace('login.html');
+    return;
+  }
+  actualizarSesionUI();
+}
+
+/* ------------------------------------------------------------
+   11. Inicialización
    ------------------------------------------------------------ */
 
 function init() {
+  configurarSesion();
   cargarDatos();
   configurarPestanas();
   configurarModal();
