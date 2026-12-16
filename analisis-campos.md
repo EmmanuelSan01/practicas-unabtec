@@ -48,9 +48,9 @@ Derivados que se calculan al armar los datos del documento:
 | «Escenario de formación» (destinatario de la carta) y «Escenario de práctica (organización formadora)» (FO-37), «Empresa»/«Nombre de la Empresa» (FO-23), «Empresa» (FO-24/FO-29/FO-30) | Un solo campo: **empresa.nombre** | Todos designan la organización donde se realiza la práctica. |
 | «Nombre del Jefe de Gestión Humana» + «Cédula» (FO-23) | Campos de la **empresa**: jefeGestionHumanaNombre / jefeGestionHumanaDocumento | Cargo interno de la organización; firma el acta de inicio. |
 | «Nombres y apellidos del responsable UNAB / docente de práctica» (FO-22, FO-29, FO-30) | **Sesión estática** (la coordinadora) | El docente de práctica del programa Dual es la coordinadora. |
-| «Nombre del curso de práctica» (FO-29) + «Área de Rotación» (FO-24) + «Área de la empresa donde realizará la práctica» (FO-22) + «Área Práctica» (FO-30) | Un solo campo: **cursoPractica** (select de los 4 cursos del programa) | En este programa cada curso ES el área de rotación: las listas desplegables de área de FO-24/FO-29 apuntan a los mismos literales. |
+| «Nombre del curso de práctica» (FO-29) + «Área de Rotación» (FO-24) + «Área de la empresa donde realizará la práctica» (FO-22) + «Área Práctica» (FO-30) | Un solo campo: **cursoPractica** (derivado del semestre de la práctica — malla Dual 1:1: I ↔ Segundo, II ↔ Tercero, III ↔ Cuarto, IV ↔ Quinto; sin captura propia) | En este programa cada curso ES el área de rotación: las listas desplegables de área de FO-24/FO-29 apuntan a los mismos literales; la captura única del curso es el área de rotación de cada fila de periodos. |
 | «Nombre del representante legal del estudiante» (FO-23, firmas) | Campo del **estudiante**: representanteLegalNombre | Es el acudiente/representante del estudiante que firma el acta, no el representante legal de la empresa (dato que ningún documento actual solicita). |
-| «Semestre», «Semestre o periodo» (FO-22/FO-24/FO-30) | Campo de la práctica: **semestre** (select Segundo–Quinto) | El ORDINAL del semestre en que ocurre la práctica (16-dic); el identificador de 6 dígitos (regla 5.1) queda para la cohorte y las filas de periodos. |
+| «Semestre», «Semestre o periodo» (FO-22/FO-24/FO-30) | Campo de la práctica: **semestre** (select Segundo–Quinto) | El ORDINAL del semestre en que ocurre la práctica (16-dic) — la CAPTURA ÚNICA del semestre: el identificador de 6 dígitos de cada fila de periodos deriva de su propio inicio de clases (regla 5.1) y ya no se digita. |
 | Horario de la jornada de práctica (FO-29) | De las jornadas de la práctica: **AM** = hora de inicio de la mañana, **PM** = hora de fin de la tarde, **Sábados** = la misma jornada del resto de la semana, solo si se trabaja ese día | El horario registrado se considera igual para todos los días (sin jornada especial de sábado, 16-dic). |
 | «¿Quién asume el pago de la ARL?» (FO-22) | **pagadorArl** (select con las tres alternativas literales del formato) | La transformación «alternativa» conserva en el documento únicamente la opción elegida y vacía las demás (16-dic). |
 | «¿El estudiante se encuentra afiliado a la ARL…?» / «¿El estudiante recibió la capacitación… sobre el SG-SST?» (FO-22) | Campos de la práctica: **afiliadoArl** / **capacitacionSgsst** (Sí/No) | La rejilla SÍ/NO del formato se diligencia con «x_arriba», comparando el rótulo de la columna (16-dic). |
@@ -101,7 +101,7 @@ Derivados que se calculan al armar los datos del documento:
 | Empresa | select (relación) | — |
 | Semestre de la práctica | select (Segundo–Quinto) | FO-22, FO-24, FO-37, FO-30 |
 | Periodos de práctica | number (1–4): cantidad de periodos; determina las filas del grupo «Periodos de la vinculación» | FO-24, FO-29 |
-| Curso / área de rotación | select (4 cursos del programa) | FO-29, FO-24, FO-22, FO-30 |
+| Curso / área de rotación | derivado del semestre (malla Dual 1:1: I ↔ Segundo … IV ↔ Quinto); sin captura propia | FO-29, FO-24, FO-22, FO-30 |
 | Tipo de vinculación | select (lista de FO-22) | FO-22 |
 | Fecha de inicio | date | FO-22, FO-29 |
 | Fecha de finalización | date (≥ inicio) | FO-22, FO-29 |
@@ -125,15 +125,15 @@ Derivados que se calculan al armar los datos del documento:
 | **Periodos de la vinculación** | grupo repetible (1–4) | FO-37, FO-23 (tablas) |
 | **Rotaciones del plan de formación** | grupo repetible (1–8) | FO-29 (tabla de rotación) |
 
-Grupo **periodos[]** (uno por periodo de práctica de la vinculación): semestre de la práctica (identificador de 6 dígitos), inicio y fin de clases (fase aula), inicio y fin de fase práctica, área de rotación (curso de ese periodo).
+Grupo **periodos[]** (uno por periodo de práctica de la vinculación): inicio y fin de clases (fase aula), inicio y fin de fase práctica, área de rotación (curso de ese periodo — la captura única del curso); el semestre académico (identificador de 6 dígitos) deriva del inicio de clases de la propia fila y no se digita.
 
-Grupo **rotaciones[]** (una por área del plan de formación): área (curso), actividades y tareas de apoyo, días, tutor/instructor, objetivo de aprendizaje.
+Grupo **rotaciones[]** (una por área del plan de formación): actividades y tareas de apoyo, días, tutor/instructor, objetivo de aprendizaje; el área es el curso del periodo en curso (deriva del semestre, sin captura propia).
 
 Derivados de la práctica (no se capturan): **duracionSemanas**, **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), **edad** del estudiante, y el bloque **sesion** completo.
 
 ## 5. Reglas de los datos
 
-1. **Identificadores de semestre** — seis dígitos: año (2026) + periodo académico (1 = primero, 6 = segundo) + tipo de programa (0 = profesional/tecnológico, 3 = Dual, 6 = extensión). Ej.: 202663 = segundo semestre de 2026, Dual. La cohorte del estudiante usa el identificador de su semestre de ingreso y las filas de periodos, el del semestre de cada una. El «Semestre de la práctica» del formulario es el ORDINAL del semestre que cursa el estudiante (Segundo–Quinto, 16-dic).
+1. **Identificadores de semestre** — seis dígitos: año (2026) + periodo académico (1 = primero, 6 = segundo) + tipo de programa (0 = profesional/tecnológico, 3 = Dual, 6 = extensión). Ej.: 202663 = segundo semestre de 2026, Dual. La cohorte del estudiante usa el identificador de su semestre de ingreso; las filas de periodos lo derivan del inicio de clases de cada una (`identificadorSemestre`, sin digitación). El «Semestre de la práctica» del formulario es el ORDINAL del semestre que cursa el estudiante (Segundo–Quinto, 16-dic) y es la captura única del semestre y del curso.
 2. **Periodos de práctica** — la vinculación declara de 1 a N periodos (N ≤ semestres del programa − 1 = 4) en «Periodos de práctica»; esa cantidad determina las filas del grupo repetible. No es obligatorio diligenciarlas todas, pero sí al menos una con información válida. Cada periodo lleva semestre (identificador de 6 dígitos), fechas de fase aula y de fase práctica, y área de rotación. Aplica a las tablas de FO-37 y FO-23.
 3. **Listas seleccionables** — cuando el campo tiene lista predefinida y el dato no coincide con ninguna opción, se deja sin selección o con su valor predeterminado; nunca se escoge una opción arbitraria (transformación «desplegable»).
 4. **Contrato de aprendizaje SENA** — duración máxima: (semestres del programa − 1) × 6 = 24 meses continuos (2 años).

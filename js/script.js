@@ -96,6 +96,19 @@ const CURSOS_PRACTICA = [
   'Práctica empresarial IV: Desarrollo de Software para la Transformación Digital',
 ];
 
+/** Semestres del programa en que ocurren las prácticas, en orden: la captura
+ *  única del semestre es el select «Semestre de la práctica» del encabezado. */
+const SEMESTRES_PRACTICA = ['Segundo', 'Tercero', 'Cuarto', 'Quinto'];
+
+/** Curso del periodo en curso a partir del semestre ordinal: la correspondencia
+ *  1:1 de la malla Dual — cada curso es el área de su semestre (I ↔ Segundo,
+ *  II ↔ Tercero, III ↔ Cuarto, IV ↔ Quinto). El curso del encabezado no se
+ *  captura: deriva de aquí. */
+function cursoDeSemestre(semestre) {
+  const indice = SEMESTRES_PRACTICA.indexOf(semestre);
+  return indice >= 0 ? CURSOS_PRACTICA[indice] : null;
+}
+
 /** Presentación personal del estudiante: literales EXACTOS del desplegable de FO-29. */
 const PRESENTACIONES_PERSONALES = [
   'Presentación Institucional (Dotación Total / Parcial de la Empresa).',
@@ -449,7 +462,6 @@ const REGLAS = {
     empresa: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
     semestre: { requerido: true },
     periodoPractica: { requerido: true, tipo: 'numero', min: 1, max: 4 },
-    cursoPractica: { requerido: true },
     tipoVinculacion: { requerido: true },
     fechaInicio: { requerido: true, tipo: 'fecha' },
     fechaFin: { requerido: true, tipo: 'fecha' },
@@ -701,13 +713,17 @@ function validacionesAdicionales(entidad, valores, errores) {
     delete valores.tardeInicio;
     delete valores.tardeFin;
 
+    // El curso del periodo en curso no se captura: deriva del semestre ordinal
+    // (malla Dual 1:1: I ↔ Segundo, II ↔ Tercero, III ↔ Cuarto, IV ↔ Quinto).
+    valores.cursoPractica = cursoDeSemestre(valores.semestre);
+
     // Periodos de práctica de la vinculación (grupo repetible del formulario).
     const leidosPeriodos = leerPeriodos();
     if (leidosPeriodos.error) errores.periodos = leidosPeriodos.error;
     valores.periodos = leidosPeriodos.periodos;
 
     // Rotación por áreas del plan de formación (grupo repetible del formulario).
-    const leidasRotaciones = leerRotaciones();
+    const leidasRotaciones = leerRotaciones(valores.cursoPractica);
     if (leidasRotaciones.error) errores.rotaciones = leidasRotaciones.error;
     valores.rotaciones = leidasRotaciones.rotaciones;
   }
@@ -732,9 +748,9 @@ function filaPeriodoHTML(datos = {}) {
       </div>
       <div class="campos">
         <div class="campo">
-          <label>Semestre de la práctica <span class="obligatorio">*</span></label>
-          <input type="text" data-campo="semestre" value="${valor('semestre')}" placeholder="Ej.: 202663" inputmode="numeric">
-          <small class="error-msg"></small>
+          <label>Semestre académico</label>
+          <output class="valor-calculado" data-derivado="semestre"></output>
+          <small class="nota-campo">Calculado del inicio de clases (regla de 6 dígitos: año + periodo + Dual).</small>
         </div>
         <div class="campo">
           <label>Inicio de clases (fase aula) <span class="obligatorio">*</span></label>
@@ -779,12 +795,9 @@ function filaRotacionHTML(datos = {}) {
       </div>
       <div class="campos">
         <div class="campo">
-          <label>Área de rotación (curso) <span class="obligatorio">*</span></label>
-          <select data-campo="area">
-            <option value="">Seleccione…</option>
-            ${opcionesCursos(datos.area)}
-          </select>
-          <small class="error-msg"></small>
+          <label>Área de rotación (curso)</label>
+          <output class="valor-calculado" data-derivado="area"></output>
+          <small class="nota-campo">El curso del periodo en curso (deriva del semestre de la práctica).</small>
         </div>
         <div class="campo">
           <label>Actividades y tareas de apoyo <span class="obligatorio">*</span></label>
@@ -840,12 +853,35 @@ function limpiarErrorGrupo(idContenedor) {
   if (mensaje) mensaje.textContent = '';
 }
 
+/** Pinta los valores que ya no se capturan porque derivan de otros campos:
+ *  el curso del periodo en curso (del semestre), el semestre académico de cada
+ *  fila de periodos (de su inicio de clases) y el área de cada rotación (la del
+ *  periodo homólogo). Se invoca al agregar filas y en vivo desde los listeners. */
+function actualizarDisplaysCalculados() {
+  const curso = cursoDeSemestre(document.getElementById('pra-semestre')?.value || '');
+  const cursoElemento = document.getElementById('pra-curso-derivado');
+  if (cursoElemento) cursoElemento.textContent = curso ? `Curso de la práctica: ${curso}` : '';
+
+  document.querySelectorAll('#lista-periodos .grupo-repetible').forEach((fila) => {
+    const salida = fila.querySelector('[data-derivado="semestre"]');
+    if (salida) {
+      const inicio = fila.querySelector('[data-campo="inicioClases"]')?.value || '';
+      salida.textContent = identificadorSemestre(inicio) || '—';
+    }
+  });
+  document.querySelectorAll('#lista-rotaciones .grupo-repetible').forEach((fila) => {
+    const salida = fila.querySelector('[data-derivado="area"]');
+    if (salida) salida.textContent = curso || '—';
+  });
+}
+
 /** Agrega una fila al grupo de periodos y renumera los títulos. */
 function agregarFilaPeriodo(datos = {}) {
   const contenedor = document.getElementById('lista-periodos');
   contenedor.insertAdjacentHTML('beforeend', filaPeriodoHTML(datos));
   renumerarGrupos(contenedor, 'Periodo');
   limpiarErrorGrupo('grupo-periodos');
+  actualizarDisplaysCalculados();
 }
 
 /** Agrega una fila al grupo de rotaciones y renumera los títulos. */
@@ -854,6 +890,7 @@ function agregarFilaRotacion(datos = {}) {
   contenedor.insertAdjacentHTML('beforeend', filaRotacionHTML(datos));
   renumerarGrupos(contenedor, 'Rotación');
   limpiarErrorGrupo('grupo-rotaciones');
+  actualizarDisplaysCalculados();
 }
 
 /** Lee y valida los periodos de la vinculación: { periodos } o { periodos, error }. */
@@ -872,9 +909,9 @@ function leerPeriodos() {
   for (let i = 0; i < periodos.length; i += 1) {
     const periodo = periodos[i];
     const numero = i + 1;
-    if (!/^\d{6}$/.test(periodo.semestre)) {
-      return { periodos, error: `Periodo ${numero}: el semestre es el identificador de 6 dígitos (ej.: 202663).` };
-    }
+    // El semestre académico (identificador de 6 dígitos) no se captura: deriva
+    // del inicio de clases de la propia fila (año + periodo académico + Dual).
+    periodo.semestre = identificadorSemestre(periodo.inicioClases);
     if (!periodo.inicioClases || !periodo.finClases) {
       return { periodos, error: `Periodo ${numero}: complete las fechas de la fase aula.` };
     }
@@ -894,8 +931,10 @@ function leerPeriodos() {
   return { periodos };
 }
 
-/** Lee y valida las rotaciones del plan de formación: { rotaciones } o { rotaciones, error }. */
-function leerRotaciones() {
+/** Lee y valida las rotaciones del plan de formación: { rotaciones } o
+ *  { rotaciones, error }. El área de cada rotación no se captura: es el curso
+ *  del periodo en curso (el plan de formación describe la práctica actual). */
+function leerRotaciones(areaEnCurso) {
   const rotaciones = [];
   for (const fila of document.querySelectorAll('#lista-rotaciones .grupo-repetible')) {
     const datos = leerCamposFila(fila);
@@ -907,12 +946,13 @@ function leerRotaciones() {
   if (rotaciones.length > MAXIMO_ROTACIONES) {
     return { rotaciones, error: `La tabla de rotación del formato admite hasta ${MAXIMO_ROTACIONES} filas.` };
   }
+  if (!areaEnCurso) {
+    return { rotaciones, error: 'El área de las rotaciones deriva del semestre de la práctica: selecciónelo primero.' };
+  }
   for (let i = 0; i < rotaciones.length; i += 1) {
     const rotacion = rotaciones[i];
     const numero = i + 1;
-    if (!CURSOS_PRACTICA.includes(rotacion.area)) {
-      return { rotaciones, error: `Rotación ${numero}: seleccione el área de rotación (curso del programa).` };
-    }
+    rotacion.area = areaEnCurso;
     if (!rotacion.actividades || !rotacion.dias || !rotacion.tutor || !rotacion.objetivo) {
       return { rotaciones, error: `Rotación ${numero}: complete actividades, días, tutor y objetivo de aprendizaje.` };
     }
@@ -959,6 +999,13 @@ function configurarGruposPractica() {
 
   // «Periodos de práctica» determina cuántas filas muestra el grupo.
   document.getElementById('pra-periodoPractica').addEventListener('input', sincronizarFilasPeriodos);
+
+  // Valores derivados en vivo: el curso del periodo en curso (del semestre),
+  // el semestre académico de cada fila (de sus fechas) y el área de cada
+  // rotación (del periodo homólogo).
+  document.getElementById('pra-semestre').addEventListener('change', actualizarDisplaysCalculados);
+  document.getElementById('lista-periodos').addEventListener('input', actualizarDisplaysCalculados);
+  document.getElementById('lista-periodos').addEventListener('change', actualizarDisplaysCalculados);
 
   // Quitar filas por delegación, renumerando los títulos de cada grupo.
   for (const [id, prefijo] of [['lista-rotaciones', 'Rotación']]) {

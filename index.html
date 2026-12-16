@@ -387,17 +387,7 @@
                 <option value="Quinto">Quinto</option>
               </select>
               <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-cursoPractica">Curso / área de rotación <span class="obligatorio">*</span></label>
-              <select id="pra-cursoPractica" name="cursoPractica">
-                <option value="">Seleccione…</option>
-                <option value="Práctica empresarial I: Programación Básica Orientada a Objetos">Práctica empresarial I: Programación Básica Orientada a Objetos</option>
-                <option value="Práctica empresarial II: Programación Web">Práctica empresarial II: Programación Web</option>
-                <option value="Práctica empresarial III: Desarrollo de Software Aplicando IA">Práctica empresarial III: Desarrollo de Software Aplicando IA</option>
-                <option value="Práctica empresarial IV: Desarrollo de Software para la Transformación Digital">Práctica empresarial IV: Desarrollo de Software para la Transformación Digital</option>
-              </select>
-              <small class="error-msg"></small>
+              <small class="nota-campo" id="pra-curso-derivado"></small>
             </div>
             <div class="campo">
               <label for="pra-tipoVinculacion">Tipo de vinculación <span class="obligatorio">*</span></label>
@@ -487,7 +477,9 @@
           <small class="error-msg"></small>
           <p class="nota-campo">La cantidad declarada en «Periodos de práctica» determina las filas de esta sección
             (máximo 4: semestres del programa − 1). No es obligatorio diligenciarlas todas, pero sí al menos una con
-            información válida. Cada periodo alimenta la tabla «Datos de la práctica» de la carta y el acta de inicio.</p>
+            información válida. Cada periodo alimenta la tabla «Datos de la práctica» de la carta y el acta de inicio;
+            su semestre académico (identificador de 6 dígitos) se calcula del inicio de clases y su área de rotación es
+            la captura única del curso de la práctica.</p>
         </fieldset>
 
         <fieldset class="campo-grupo" id="grupo-rotaciones">
@@ -496,7 +488,8 @@
           <button type="button" class="btn-secundario btn-agregar-grupo" id="agregar-rotacion">+ Añadir rotación</button>
           <small class="error-msg"></small>
           <p class="nota-campo">Una rotación por área de la práctica; alimenta la tabla de rotación del plan de
-            formación (hasta 8 filas).</p>
+            formación (hasta 8 filas). El área de cada rotación es el curso del periodo en curso (deriva del semestre
+            de la práctica): se muestra calculada, sin captura propia.</p>
         </fieldset>
 
         <fieldset>

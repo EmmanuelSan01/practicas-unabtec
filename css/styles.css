@@ -355,6 +355,16 @@ select {
   line-height: 1.5;
 }
 
+/* Valores calculados: derivados de otros campos, sin captura propia
+   (curso del semestre, semestre académico de cada periodo, área de rotación). */
+.valor-calculado {
+  display: inline-block;
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 /* ---------- Datalist ---------- */
 input[list] {
   padding-right: 34px;
