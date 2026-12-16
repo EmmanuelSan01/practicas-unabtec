@@ -3,7 +3,11 @@
  * En Vercel cada archivo fuente de `api/` se compila como función aparte (este
  * y `api/auth.js`), por eso los módulos compartidos viven en `../lib/` y se
  * importan desde aquí. `server.local.js` consume los mismos exports GET/POST.
- * Ambos métodos exigen sesión: `Authorization: Bearer <jwt>` válido.
+ *
+ * Auth dormido (15-dic): la puerta JWT se retiró de ambos métodos — la etapa de
+ * entrega trabaja con la sesión estática del coordinador (lib/sesion.js); el
+ * código de cuentas (api/auth.js, lib/usuarios.js, lib/jwt.js, login/registro)
+ * queda en el repo sin uso, listo para reactivarse después de la entrega.
  */
 import * as suiteve from '../lib/suiteve.js';
 import * as plantillas from '../lib/plantillas.js';
@@ -12,7 +16,6 @@ import { obtenerMapa } from '../lib/mapeo.js';
 import { diligenciar } from '../lib/motor.js';
 import { ESQUEMA_DATOS } from '../lib/esquema-datos.js';
 import { prepararEstructura } from '../lib/atajo-fo24.js'; // ← atajo FO-24 (removible): borrar con el parche
-import { sesionDesdeSolicitud, secretoConfigurado } from '../lib/usuarios.js';
 
 // MIME por extensión de plantilla, para respuestas leídas del caché local.
 const MIME_PLANTILLAS = {
@@ -89,24 +92,6 @@ async function asegurarPlantilla(codigo) {
 }
 
 /**
- * Puerta de sesión: GET y POST exigen `Authorization: Bearer <jwt>` válido.
- * Sin `AUTH_SECRET` configurada el servidor no puede validar nada (503);
- * sin sesión válida se responde 401 antes de tocar SuiteVE o los mapas.
- */
-function exigirSesion(request) {
-  if (!secretoConfigurado()) {
-    return Response.json(
-      { error: 'El servidor no tiene AUTH_SECRET configurada: no puede validar sesiones.' },
-      { status: 503 }
-    );
-  }
-  if (!sesionDesdeSolicitud(request)) {
-    return Response.json({ error: 'Tu sesión no es válida o expiró. Inicia sesión de nuevo.' }, { status: 401 });
-  }
-  return null;
-}
-
-/**
  * Descarga bajo demanda la plantilla en blanco del código pedido.
  * La primera solicitud del día ejecuta el proceso completo (sesión + búsqueda)
  * y guarda en la caché el attId, el nombre y la cookie de sesión; las
@@ -114,9 +99,6 @@ function exigirSesion(request) {
  * sirve, se repite automáticamente el proceso completo.
  */
 export async function GET(request) {
-  const denegada = exigirSesion(request);
-  if (denegada) return denegada;
-
   const url = new URL(request.url);
   const codigo = url.searchParams.get('codigo');
 
@@ -124,8 +106,10 @@ export async function GET(request) {
     return Response.json({ error: 'Falta el parámetro "codigo" en la solicitud.' }, { status: 400 });
   }
 
+  const inicio = Date.now();
   try {
     const plantilla = await asegurarPlantilla(codigo);
+    console.log(`[tiempos] ${codigo}: plantilla ${((Date.now() - inicio) / 1000).toFixed(1)}s · total ${((Date.now() - inicio) / 1000).toFixed(1)}s.`);
     return responderArchivo(
       codigo,
       { buffer: plantilla.buffer, contentType: plantilla.contentType || MIME_PLANTILLAS[plantilla.extension] },
@@ -146,9 +130,6 @@ export async function GET(request) {
  * mapa -> motor) y responde el archivo binario listo para descarga.
  */
 export async function POST(request) {
-  const denegada = exigirSesion(request);
-  if (denegada) return denegada;
-
   let cuerpo;
   try {
     cuerpo = await request.json();
@@ -164,8 +145,32 @@ export async function POST(request) {
     return Response.json({ error: 'Se requiere "datos" (objeto con estudiante/empresa/practica).' }, { status: 400 });
   }
 
+  // Datos personales de la coordinadora (16-dic): viven en variables de
+  // entorno (COORDINADOR_* en .env / el dashboard de Vercel), no en el
+  // frontend estático — el bloque `sesion` del POST llega sin ellos y se
+  // completan aquí, en el servidor, antes del diligenciamiento.
+  const ENV_SESION = {
+    coordinadorDocumento: 'COORDINADOR_DOCUMENTO',
+    coordinadorMovil: 'COORDINADOR_MOVIL',
+    coordinadorTelefonoInstitucional: 'COORDINADOR_TELEFONO_INSTITUCIONAL',
+    coordinadorCorreo: 'COORDINADOR_CORREO',
+  };
+  datos.sesion = datos.sesion && typeof datos.sesion === 'object' ? datos.sesion : {};
+  for (const [campo, variable] of Object.entries(ENV_SESION)) {
+    if (process.env[variable]) {
+      datos.sesion[campo] = process.env[variable];
+    } else {
+      console.warn(`[sesion] ${variable} sin definir: el documento quedará sin ${campo}.`);
+    }
+  }
+
   try {
+    const inicio = Date.now();
+    let marca = inicio;
+
     const plantilla = await asegurarPlantilla(codigo);
+    const tPlantilla = ((Date.now() - marca) / 1000).toFixed(1);
+    marca = Date.now();
 
     /**
      * Atajo FO-24 (removible):
@@ -173,6 +178,8 @@ export async function POST(request) {
      */
     const estructura = prepararEstructura(codigo, extraerEstructura(plantilla.buffer, plantilla.extension));
     console.log(`[estructura] ${codigo}: ${estructura.resumen}`);
+    const tEstructura = ((Date.now() - marca) / 1000).toFixed(1);
+    marca = Date.now();
 
     const mapa = await obtenerMapa(plantilla.attId, {
       codigo,
@@ -180,6 +187,8 @@ export async function POST(request) {
       estructura,
       esquema: ESQUEMA_DATOS,
     });
+    const tMapa = ((Date.now() - marca) / 1000).toFixed(1);
+    marca = Date.now();
 
     const { buffer: bufferFinal, escritos } = diligenciar(
       plantilla.buffer,
@@ -187,7 +196,13 @@ export async function POST(request) {
       mapa,
       datos
     );
+    const tMotor = ((Date.now() - marca) / 1000).toFixed(1);
+    const tTotal = ((Date.now() - inicio) / 1000).toFixed(1);
+
     console.log(`[diligenciado] ${codigo}: ${escritos} campos escritos.`);
+    console.log(
+      `[tiempos] ${codigo}: plantilla ${tPlantilla}s · estructura ${tEstructura}s · mapa ${tMapa}s · motor ${tMotor}s · total ${tTotal}s.`
+    );
 
     return responderArchivo(codigo, { buffer: bufferFinal, contentType: MIME_PLANTILLAS[plantilla.extension] }, plantilla.nombre);
   } catch (error) {

@@ -86,6 +86,12 @@
               <input type="date" id="est-fechaNacimiento" name="fechaNacimiento">
               <small class="error-msg"></small>
             </div>
+            <div class="campo">
+              <label for="est-direccion">Dirección de residencia <span class="obligatorio">*</span></label>
+              <input type="text" id="est-direccion" name="direccion" minlength="8" maxlength="128"
+                placeholder="Cra 27 # 12-34, Bucaramanga">
+              <small class="error-msg"></small>
+            </div>
           </div>
         </fieldset>
 
@@ -99,14 +105,9 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-cohorte">Cohorte <span class="obligatorio">*</span></label>
-              <input type="text" id="est-cohorte" name="cohorte" minlength="5" maxlength="20"
-                placeholder="Solo números">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="est-semestre">Semestre <span class="obligatorio">*</span></label>
-              <input type="number" id="est-semestre" name="semestre" min="1" max="10" placeholder="1-10">
+              <label for="est-cohorte">Cohorte (semestre de ingreso) <span class="obligatorio">*</span></label>
+              <input type="text" id="est-cohorte" name="cohorte" minlength="6" maxlength="6" inputmode="numeric"
+                placeholder="Ej.: 202413" pattern="[0-9]{6}">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -180,6 +181,13 @@
                 maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
+            <div class="campo">
+              <label for="est-representanteLegalNombre">Representante legal o acudiente <span
+                  class="obligatorio">*</span></label>
+              <input type="text" id="est-representanteLegalNombre" name="representanteLegalNombre" minlength="6"
+                maxlength="96" placeholder="Firma el acta junto al estudiante">
+              <small class="error-msg"></small>
+            </div>
           </div>
         </fieldset>
 
@@ -212,7 +220,7 @@
                 <th scope="col">Nombre completo</th>
                 <th scope="col">Documento</th>
                 <th scope="col">ID estudiantil</th>
-                <th scope="col">Semestre</th>
+                <th scope="col">Cohorte</th>
                 <th scope="col">Teléfono</th>
                 <th scope="col">Correo electrónico</th>
                 <th scope="col" class="col-acciones">Acciones</th>
@@ -251,27 +259,8 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-sectorEconomico">Sector económico <span class="obligatorio">*</span></label>
-              <select id="emp-sectorEconomico" name="sectorEconomico">
-                <option value="">Seleccione…</option>
-                <option value="Agropecuario">Agropecuario</option>
-                <option value="Comercial">Comercial</option>
-                <option value="Comunicaciones">Comunicaciones</option>
-                <option value="Educativo">Educativo</option>
-                <option value="Industrial">Industrial</option>
-                <option value="Financiero">Financiero</option>
-                <option value="Cultural">Cultural</option>
-                <option value="Construccion">Construcción</option>
-                <option value="Judicatura">Judicatura</option>
-                <option value="Minero-Energetico">Minero-Energético</option>
-                <option value="Publico">Público</option>
-                <option value="Salud">Salud</option>
-                <option value="Servicios">Servicios</option>
-                <option value="Solidario">Solidario</option>
-                <option value="Transporte">Transporte</option>
-                <option value="Turistico">Turístico</option>
-                <option value="Otro">Otro</option>
-              </select>
+              <label for="emp-ciudad">Ciudad <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-ciudad" name="ciudad" minlength="3" maxlength="48" placeholder="Bucaramanga">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -295,28 +284,18 @@
         </fieldset>
 
         <fieldset>
-          <legend>Representante legal</legend>
+          <legend>Jefe de gestión humana</legend>
           <div class="campos">
             <div class="campo">
-              <label for="emp-representanteLegalNombre">Nombre completo</label>
-              <input type="text" id="emp-representanteLegalNombre" name="representanteLegalNombre" minlength="6"
+              <label for="emp-jefeGestionHumanaNombre">Nombre completo <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-jefeGestionHumanaNombre" name="jefeGestionHumanaNombre" minlength="6"
                 maxlength="96" placeholder="Nombres y Apellidos">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="emp-representanteLegalTipoDocumento">Tipo de documento</label>
-              <select id="emp-representanteLegalTipoDocumento" name="representanteLegalTipoDocumento">
-                <option value="">Seleccione…</option>
-                <option value="CC">Cédula de Ciudadanía</option>
-                <option value="CE">Cédula de Extranjería</option>
-                <option value="PPT">Permiso por Protección Temporal</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="emp-representanteLegalNumeroDocumento">Número de documento</label>
-              <input type="text" id="emp-representanteLegalNumeroDocumento" name="representanteLegalNumeroDocumento"
-                minlength="5" maxlength="20" placeholder="Solo números">
+              <label for="emp-jefeGestionHumanaDocumento">Número de documento <span class="obligatorio">*</span></label>
+              <input type="text" id="emp-jefeGestionHumanaDocumento" name="jefeGestionHumanaDocumento" minlength="5"
+                maxlength="20" placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -350,9 +329,9 @@
                 <th scope="col">ID</th>
                 <th scope="col">Nombre</th>
                 <th scope="col">NIT</th>
-                <th scope="col">Sector económico</th>
+                <th scope="col">Ciudad</th>
                 <th scope="col">Dirección</th>
-                <th scope="col">Representante legal</th>
+                <th scope="col">Jefe de gestión humana</th>
                 <th scope="col" class="col-acciones">Acciones</th>
               </tr>
             </thead>
@@ -394,31 +373,29 @@
             </div>
             <datalist id="datalist-empresas"></datalist>
             <div class="campo">
-              <label for="pra-periodoAcademico">Periodo académico <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-periodoAcademico" name="periodoAcademico" minlength="4" maxlength="10"
-                placeholder="Solo números">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-periodoPractica">Periodo de práctica <span class="obligatorio">*</span></label>
+              <label for="pra-periodoPractica">Periodos de práctica <span class="obligatorio">*</span></label>
               <input type="number" id="pra-periodoPractica" name="periodoPractica" min="1" max="4" placeholder="1-4">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-cursoPractica">Curso de práctica <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-cursoPractica" name="cursoPractica" minlength="3" maxlength="32"
-                placeholder="Nombre del curso">
+              <label for="pra-semestre">Semestre de la práctica <span class="obligatorio">*</span></label>
+              <select id="pra-semestre" name="semestre">
+                <option value="">Seleccione…</option>
+                <option value="Segundo">Segundo</option>
+                <option value="Tercero">Tercero</option>
+                <option value="Cuarto">Cuarto</option>
+                <option value="Quinto">Quinto</option>
+              </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tipoPractica">Tipo de práctica <span class="obligatorio">*</span></label>
-              <select id="pra-tipoPractica" name="tipoPractica">
+              <label for="pra-cursoPractica">Curso / área de rotación <span class="obligatorio">*</span></label>
+              <select id="pra-cursoPractica" name="cursoPractica">
                 <option value="">Seleccione…</option>
-                <option value="Artisticas y Culturales">Artísticas y Culturales</option>
-                <option value="Conexion solidaria">Conexión solidaria</option>
-                <option value="Clinica y de la salud">Clínica y de la salud</option>
-                <option value="Laborales">Laborales</option>
-                <option value="Pedagogicas">Pedagógicas</option>
+                <option value="Práctica empresarial I: Programación Básica Orientada a Objetos">Práctica empresarial I: Programación Básica Orientada a Objetos</option>
+                <option value="Práctica empresarial II: Programación Web">Práctica empresarial II: Programación Web</option>
+                <option value="Práctica empresarial III: Desarrollo de Software Aplicando IA">Práctica empresarial III: Desarrollo de Software Aplicando IA</option>
+                <option value="Práctica empresarial IV: Desarrollo de Software para la Transformación Digital">Práctica empresarial IV: Desarrollo de Software para la Transformación Digital</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -426,30 +403,20 @@
               <label for="pra-tipoVinculacion">Tipo de vinculación <span class="obligatorio">*</span></label>
               <select id="pra-tipoVinculacion" name="tipoVinculacion">
                 <option value="">Seleccione…</option>
-                <option value="Acto Administrativo">Acto Administrativo</option>
-                <option value="Acta de Inicio practica en la UNAB">Acta de Inicio práctica en la UNAB</option>
-                <option value="Acuerdo de practicas">Acuerdo de prácticas</option>
-                <option value="Convenio especifico de Practicas">Convenio específico de Prácticas</option>
-                <option value="Convenio de cooperacion">Convenio de cooperación</option>
-                <option value="Convenio Docencia Servicio">Convenio Docencia Servicio</option>
-                <option value="Vinculacion Formativa de Empresa">Vinculación Formativa de Empresa</option>
-                <option value="Contrato de Aprendizaje SENA">Contrato de Aprendizaje SENA</option>
-                <option value="Contrato Laboral">Contrato Laboral</option>
-                <option value="Contrato de Prestacion de Servicios">Contrato de Prestación de Servicios</option>
+                <option value="Convenio">Convenio</option>
+                <option value="No. Rad. GUIDO">No. Rad. GUIDO</option>
+                <option value="Contrato laboral">Contrato laboral</option>
+                <option value="Contrato de prestación de servicios">Contrato de prestación de servicios</option>
+                <option value="Contrato SENA">Contrato SENA</option>
+                <option value="Otro (Acta de Inicio)">Otro (Acta de Inicio)</option>
               </select>
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-areaDesarrollo">Área de desarrollo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-areaDesarrollo" name="areaDesarrollo" minlength="3" maxlength="48"
-                placeholder="Según responsabilidades">
               <small class="error-msg"></small>
             </div>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend>Fechas y dedicación</legend>
+          <legend>Fechas</legend>
           <div class="campos">
             <div class="campo">
               <label for="pra-fechaInicio">Fecha de inicio <span class="obligatorio">*</span></label>
@@ -465,17 +432,6 @@
               <label for="pra-duracionSemanas">Duración (semanas)</label>
               <input type="number" id="pra-duracionSemanas" name="duracionSemanas" readonly
                 placeholder="Calculada automáticamente">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-dedicacionHoras">Dedicación (horas semanales)</label>
-              <input type="number" id="pra-dedicacionHoras" name="dedicacionHoras" min="6" max="42" placeholder="6-42">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-auxilioEconomico">Auxilio económico (mensual)</label>
-              <input type="text" id="pra-auxilioEconomico" name="auxilioEconomico" maxlength="12" inputmode="numeric"
-                placeholder="Pesos colombianos">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -521,7 +477,67 @@
               <small class="error-msg"></small>
             </div>
           </div>
-          <p class="nota-campo">Configure al menos una jornada.</p>
+          <p class="nota-campo">Configure al menos una jornada: el horario registrado se considera igual para todos
+            los días seleccionados, sábados incluidos.</p>
+        </fieldset>
+
+        <fieldset class="campo-grupo" id="grupo-periodos">
+          <legend>Periodos de práctica de la vinculación</legend>
+          <div id="lista-periodos"></div>
+          <small class="error-msg"></small>
+          <p class="nota-campo">La cantidad declarada en «Periodos de práctica» determina las filas de esta sección
+            (máximo 4: semestres del programa − 1). No es obligatorio diligenciarlas todas, pero sí al menos una con
+            información válida. Cada periodo alimenta la tabla «Datos de la práctica» de la carta y el acta de inicio.</p>
+        </fieldset>
+
+        <fieldset class="campo-grupo" id="grupo-rotaciones">
+          <legend>Rotación por áreas del plan de formación</legend>
+          <div id="lista-rotaciones"></div>
+          <button type="button" class="btn-secundario btn-agregar-grupo" id="agregar-rotacion">+ Añadir rotación</button>
+          <small class="error-msg"></small>
+          <p class="nota-campo">Una rotación por área de la práctica; alimenta la tabla de rotación del plan de
+            formación (hasta 8 filas).</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Proyecto empresarial</legend>
+          <div class="campos">
+            <div class="campo">
+              <label for="pra-proyectoTitulo">Título del proyecto <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-proyectoTitulo" name="proyectoTitulo" minlength="3" maxlength="96"
+                placeholder="Nombre del proyecto en la empresa">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-proyectoNecesidad">Necesidad <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-proyectoNecesidad" name="proyectoNecesidad" minlength="8" maxlength="240"
+                placeholder="Necesidad que atiende el proyecto">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-proyectoDescripcion">Descripción <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-proyectoDescripcion" name="proyectoDescripcion" minlength="8" maxlength="512"
+                placeholder="Qué hará el estudiante en el proyecto">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-proyectoEntregables">Entregables <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-proyectoEntregables" name="proyectoEntregables" minlength="3" maxlength="240"
+                placeholder="Qué entregará el proyecto">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-presentacionPersonal">Presentación personal del estudiante <span
+                  class="obligatorio">*</span></label>
+              <select id="pra-presentacionPersonal" name="presentacionPersonal">
+                <option value="">Seleccione…</option>
+                <option value="Presentación Institucional (Dotación Total / Parcial de la Empresa).">Presentación Institucional (Dotación Total / Parcial de la Empresa).</option>
+                <option value="Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).">Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).</option>
+                <option value="Presentación Casual (Jean formal, Blusa, Polo o Camisa).">Presentación Casual (Jean formal, Blusa, Polo o Camisa).</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset>
@@ -550,8 +566,27 @@
               <label for="pra-pagadorArl">Pagador de la ARL <span class="obligatorio">*</span></label>
               <select id="pra-pagadorArl" name="pagadorArl">
                 <option value="">Seleccione…</option>
-                <option value="Empresa">Empresa</option>
-                <option value="Universidad">Universidad</option>
+                <option value="UNAB (Certificado durante los tres meses en cada fase práctica)">UNAB (Certificado durante los tres meses en cada fase práctica)</option>
+                <option value="Empresa (Durante el tiempo de vigencia del Contrato de Aprendizaje)">Empresa (Durante el tiempo de vigencia del Contrato de Aprendizaje)</option>
+                <option value="UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase práctica)">UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase práctica)</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-afiliadoArl">¿Afiliado a la ARL al iniciar la práctica? <span class="obligatorio">*</span></label>
+              <select id="pra-afiliadoArl" name="afiliadoArl">
+                <option value="">Seleccione…</option>
+                <option value="Sí">Sí</option>
+                <option value="No">No</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-capacitacionSgsst">¿Recibió la capacitación de la UNAB sobre el SG-SST? <span class="obligatorio">*</span></label>
+              <select id="pra-capacitacionSgsst" name="capacitacionSgsst">
+                <option value="">Seleccione…</option>
+                <option value="Sí">Sí</option>
+                <option value="No">No</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -586,17 +621,6 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-tutorEmpresarialTipoDocumento">Tipo de documento <span
-                  class="obligatorio">*</span></label>
-              <select id="pra-tutorEmpresarialTipoDocumento" name="tutorEmpresarialTipoDocumento">
-                <option value="">Seleccione…</option>
-                <option value="CC">Cédula de Ciudadanía</option>
-                <option value="CE">Cédula de Extranjería</option>
-                <option value="PPT">Permiso por Protección Temporal</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
               <label for="pra-tutorEmpresarialNumeroDocumento">Número de documento <span
                   class="obligatorio">*</span></label>
               <input type="text" id="pra-tutorEmpresarialNumeroDocumento" name="tutorEmpresarialNumeroDocumento"
@@ -613,36 +637,6 @@
               <label for="pra-tutorEmpresarialCorreo">Correo electrónico <span class="obligatorio">*</span></label>
               <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" minlength="8"
                 maxlength="48" placeholder="tutor@empresa.com">
-              <small class="error-msg"></small>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Profesor monitor</legend>
-          <div class="campos">
-            <div class="campo">
-              <label for="pra-profesorMonitorNombre">Nombre completo <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-profesorMonitorNombre" name="profesorMonitorNombre" minlength="6"
-                maxlength="96" placeholder="Nombres y Apellidos">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-profesorMonitorTelefono">Número de teléfono <span class="obligatorio">*</span></label>
-              <input type="tel" id="pra-profesorMonitorTelefono" name="profesorMonitorTelefono" minlength="10"
-                maxlength="20" placeholder="Solo números">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-profesorMonitorExtensionInstitucional">Extensión institucional</label>
-              <input type="tel" id="pra-profesorMonitorExtensionInstitucional"
-                name="profesorMonitorExtensionInstitucional" maxlength="4" placeholder="Solo números">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-profesorMonitorCorreo">Correo electrónico <span class="obligatorio">*</span></label>
-              <input type="email" id="pra-profesorMonitorCorreo" name="profesorMonitorCorreo" minlength="16"
-                maxlength="48" pattern=".+@unab\.edu\.co$" placeholder="docente@unab.edu.co">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -666,9 +660,8 @@
                 <th scope="col">ID</th>
                 <th scope="col">Estudiante</th>
                 <th scope="col">Empresa</th>
-                <th scope="col">Periodo académico</th>
-                <th scope="col">Tipo de práctica</th>
-                <th scope="col">Área de desarrollo</th>
+                <th scope="col">Semestre</th>
+                <th scope="col">Curso / área</th>
                 <th scope="col">Fechas</th>
                 <th scope="col">Tutor empresarial</th>
                 <th scope="col" class="col-acciones">Acciones</th>

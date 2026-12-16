@@ -1,134 +1,164 @@
 # Análisis de campos — `labels.md`
 
-Documento de soporte del prototipo **Gestión de Prácticas Académicas** (Facultad de Estudios Técnicos y Tecnológicos). Resume el análisis de la información requerida por los formatos institucionales y su distribución en los tres formularios de la aplicación: **Estudiante**, **Empresa** y **Práctica**.
+Documento de soporte del prototipo **Gestión de Prácticas Académicas** (Facultad de Estudios Técnicos y Tecnológicos). Resume el análisis de la información requerida por los formatos institucionales y su distribución en los tres formularios de la aplicación: **Estudiante**, **Empresa** y **Práctica**. Es la fuente de verdad de la gestión de campos: si `labels.md` cambia, este documento se actualiza y el frontend se alinea con él.
 
 ## 1. Fuente de información
 
-Campos identificados en los cinco documentos institucionales registrados en `labels.md`:
+Campos identificados en los siete documentos institucionales registrados en `labels.md` (plantillas de referencia en `docs/`):
 
 | Código | Documento | Extensión |
 | --- | --- | --- |
+| GDO02-02-FO-20 | Compromiso del tutor/instructor durante la práctica Dual | .docx |
 | GDO02-02-FO-37 | Carta de presentación de practicantes de la modalidad Dual | .docx |
-| GRI03-01-FO-02 | Acta de Inicio de Práctica Profesional | .docx |
 | GRI03-01-FO-22 | Supervisión de condiciones iniciales de seguridad y salud en la práctica — Dual | .docx |
-| GDO02-02-FO-29 | Plan de Formación en la Organización | .xlsx |
+| GRI03-01-FO-23 | Acta de inicio para fase práctica — programa Dual | .docx |
 | GDO02-02-FO-24 | Informe de Seguimiento fase práctica | .xlsx |
+| GDO02-02-FO-29 | Plan de Formación en la Organización | .xlsx |
+| GDO02-02-FO-30 | Evaluación del Proyecto Empresarial | .xlsx |
 
-La clasificación por documento no es relevante para el prototipo; los campos se consolidaron y redistribuyeron entre las tres entidades gestionadas.
+**Todos los campos descritos en los documentos son obligatorios.**
 
-## 2. Información excluida
+## 2. Datos de la sesión estática
 
-La plataforma será usada por el coordinador de cada programa, por lo que **no se solicita** información que pertenecerá a la sesión activa. Se excluyó en todos los casos, incluso cuando aparecía bajo "Datos del estudiante" o "Datos de la práctica":
+Etapa de entrega (15-dic): la aplicación trabaja con una única sesión previamente iniciada del coordinador, con datos estáticos que no se solicitan en los formularios (bloque `sesion` de `lib/esquema-datos.js`; los datos del programa y el nombre/cargo de la coordinadora en `SESION` de `js/script.js`):
 
-| Dato excluido | Aparecía en | Justificación |
-| --- | --- | --- |
-| Datos del coordinador (nombre, cargo, teléfono, correo) | GDO02-02-FO-37 | Datos personales del coordinador; provendrán de su sesión. |
-| Nombre del programa | GDO02-02-FO-37, GRI03-01-FO-02, GRI03-01-FO-22, GDO02-02-FO-24 | Dato del programa académico (sesión del coordinador). |
-| Nombre de la facultad, Número de registro SNIES | GDO02-02-FO-37 | Dato institucional / del programa. |
-| Modalidad | GRI03-01-FO-02 ("Datos de la práctica") | Dato del programa (dual, presencial, virtual); proviene de la sesión. |
-| Programa académico | GRI03-01-FO-02, GRI03-01-FO-22, GDO02-02-FO-24 (aparecía bajo "Datos del estudiante") | Identifica el programa: cada coordinador gestiona un único programa, así que se recupera de la sesión y no se solicita por estudiante. |
-| Cantidad de prácticas | GDO02-02-FO-37 ("Datos de la práctica") | La cantidad de periodos de práctica depende de la modalidad y de la duración del programa; es un dato derivado del programa (sesión), no de la práctica individual. |
+| Dato | Valor |
+| --- | --- |
+| Nombre de la facultad | Estudios Técnicos y Tecnológicos (las plantillas ya imprimen «la Facultad de…») |
+| Programa académico | Tecnología en Desarrollo de Software |
+| Número SNIES | 117232 |
+| Modalidad | Dual |
+| Semestres del programa | 5 |
+| Coordinadora | Juliana Ramírez Arenas |
+| Cargo de la coordinadora | Coordinadora Tecnología de Desarrollo de Software |
+| Cédula, móvil, teléfono institucional y correo de la coordinadora | Variables de entorno del servidor (`COORDINADOR_*` en `.env`, ignorado por git; `api/download.js` los inyecta en el bloque `sesion` de cada POST, 16-dic) |
+| Cursos de práctica del programa | Práctica empresarial I: Programación Básica Orientada a Objetos · II: Programación Web · III: Desarrollo de Software Aplicando IA · IV: Desarrollo de Software para la Transformación Digital |
+
+Derivados que se calculan al armar los datos del documento:
+
+- **Fecha actual**: día, mes en palabras, año y fecha completa (para cartas, compromisos y actas).
+- **Máximo del contrato de aprendizaje SENA**: (semestres − 1) × 6 = **24 meses continuos (2 años)**.
+- **Docente de práctica de la UNAB**: la coordinadora firma como docente de práctica (FO-22 «responsable UNAB», FO-29 «datos docente de práctica», FO-30 «Docente de Práctica»).
+- **Programa académico en listas desplegables**: los desplegables de FO-24 y FO-29 usan el literal exacto «Tecnología en Desarrollo de Software Dual» — la transformación «desplegable» escoge de la lista la opción que corresponde al programa.
 
 ## 3. Decisiones de consolidación
 
 | Campos en los formatos | Decisión | Razón |
 | --- | --- | --- |
-| "Nombre" del estudiante (presente en los 5 documentos) | Un solo campo: **Nombre completo** | Mismo dato repetido en todos los formatos. |
-| "Escenario de práctica" (FO-37, FO-02, FO-22) + "Nombre" de la empresa (FO-24) | Un solo campo: **Nombre (escenario de práctica)** | Ambos designan la organización donde se realiza la práctica. |
-| "Periodo académico" (FO-02) + "Periodo" (FO-24) | Un solo campo: **Periodo académico** | En el informe de seguimiento, "Periodo" refiere al periodo académico en que se cursa la práctica. |
-| "Periodo de práctica" (FO-29) | Campo propio, independiente del periodo académico | Identifica el periodo/ciclo de práctica dentro del plan de estudios (p. ej. "Práctica I"), dato distinto del periodo académico. |
-| "Jornada" | Se mantiene en **ambos** formularios (Empresa y Práctica) | Aparece como dato de empresa en FO-29 (jornada de la organización) y como dato de práctica en FO-02 (jornada de la práctica del estudiante); al no poder verificarse que sean el mismo dato, no se unifican. |
-| "Duración en semanas" (FO-37) y "Duración en meses" (FO-02) | Dos campos independientes | Unidades y documentos distintos; no son el mismo dato. |
-| Contacto del estudiante (teléfono, correo) en FO-02 y FO-29 | Campos únicos | Mismo dato repetido entre documentos. |
-| Datos del tutor empresarial y del profesor monitor (FO-02, FO-22, FO-29) | Campos únicos en la práctica | Mismo dato repetido entre documentos. |
+| «Escenario de formación» (destinatario de la carta) y «Escenario de práctica (organización formadora)» (FO-37), «Empresa»/«Nombre de la Empresa» (FO-23), «Empresa» (FO-24/FO-29/FO-30) | Un solo campo: **empresa.nombre** | Todos designan la organización donde se realiza la práctica. |
+| «Nombre del Jefe de Gestión Humana» + «Cédula» (FO-23) | Campos de la **empresa**: jefeGestionHumanaNombre / jefeGestionHumanaDocumento | Cargo interno de la organización; firma el acta de inicio. |
+| «Nombres y apellidos del responsable UNAB / docente de práctica» (FO-22, FO-29, FO-30) | **Sesión estática** (la coordinadora) | El docente de práctica del programa Dual es la coordinadora. |
+| «Nombre del curso de práctica» (FO-29) + «Área de Rotación» (FO-24) + «Área de la empresa donde realizará la práctica» (FO-22) + «Área Práctica» (FO-30) | Un solo campo: **cursoPractica** (select de los 4 cursos del programa) | En este programa cada curso ES el área de rotación: las listas desplegables de área de FO-24/FO-29 apuntan a los mismos literales. |
+| «Nombre del representante legal del estudiante» (FO-23, firmas) | Campo del **estudiante**: representanteLegalNombre | Es el acudiente/representante del estudiante que firma el acta, no el representante legal de la empresa (dato que ningún documento actual solicita). |
+| «Semestre», «Semestre o periodo» (FO-22/FO-24/FO-30) | Campo de la práctica: **semestre** (select Segundo–Quinto) | El ORDINAL del semestre en que ocurre la práctica (16-dic); el identificador de 6 dígitos (regla 5.1) queda para la cohorte y las filas de periodos. |
+| Horario de la jornada de práctica (FO-29) | De las jornadas de la práctica: **AM** = hora de inicio de la mañana, **PM** = hora de fin de la tarde, **Sábados** = la misma jornada del resto de la semana, solo si se trabaja ese día | El horario registrado se considera igual para todos los días (sin jornada especial de sábado, 16-dic). |
+| «¿Quién asume el pago de la ARL?» (FO-22) | **pagadorArl** (select con las tres alternativas literales del formato) | La transformación «alternativa» conserva en el documento únicamente la opción elegida y vacía las demás (16-dic). |
+| «¿El estudiante se encuentra afiliado a la ARL…?» / «¿El estudiante recibió la capacitación… sobre el SG-SST?» (FO-22) | Campos de la práctica: **afiliadoArl** / **capacitacionSgsst** (Sí/No) | La rejilla SÍ/NO del formato se diligencia con «x_arriba», comparando el rótulo de la columna (16-dic). |
+| Tablas «Datos de la práctica» (FO-37, FO-23) | Grupo repetible **periodos[]** de la práctica | Una fila por periodo de práctica de la vinculación (regla 5.2). |
+| Tabla de rotación (FO-29) | Grupo repetible **rotaciones[]** de la práctica | Una fila por área con actividades/días/tutor/objetivo (máximo 8 filas del formato). |
+| «Número de semanas» (FO-37) | **duracionSemanas** (derivada de las fechas) | Igual que antes. |
+| «Número de prácticas» (FO-37) | Derivado: **numeroPracticas** = la cantidad declarada en «Periodos de práctica» | La carta nombra los periodos que comprende la vinculación. |
 
 ## 4. Inventario final de campos
 
-### 4.1 Estudiante (14 campos)
+### 4.1 Estudiante (14 campos + edad derivada)
 
-| Campo en el formulario | Control | Obligatorio | Documentos de origen |
-| --- | --- | --- | --- |
-| Nombre completo | text | Sí | FO-37, FO-02, FO-22, FO-29, FO-24 |
-| Tipo de documento | select | Sí | FO-37, FO-02 |
-| Número de documento | text | Sí | FO-37, FO-02, FO-22 |
-| Lugar de expedición del documento | text | No | FO-37 |
-| Fecha de nacimiento | date | Sí | FO-02 |
-| Edad | number (autocompleta con la fecha de nacimiento) | No | FO-02 |
-| ID estudiantil | text | Sí | FO-37, FO-02, FO-22 |
-| Semestre | number (1–12) | Sí | FO-37, FO-22, FO-24 |
-| Cohorte | text | No | FO-29, FO-24 |
-| Número de teléfono | tel | Sí | FO-02, FO-29 |
-| Correo electrónico | email | Sí | FO-02, FO-29 |
-| EPS | text | No | FO-02 |
-| Nombre del contacto de emergencia | text | No | FO-02 |
-| Teléfono del contacto de emergencia | tel | No | FO-02 |
+| Campo en el formulario | Control | Documentos de origen |
+| --- | --- | --- |
+| Nombre completo | text | FO-37, FO-22, FO-23, FO-29, FO-24, FO-30 |
+| Tipo de documento | select | FO-37 |
+| Número de documento | text (solo dígitos) | FO-37, FO-22, FO-23 |
+| Lugar de expedición del documento | text | FO-37, FO-23 |
+| Fecha de nacimiento | date | FO-23 |
+| Edad | derivada de la fecha de nacimiento | FO-23 |
+| ID estudiantil | text | FO-37, FO-22, FO-23 |
+| Cohorte (semestre de ingreso) | text, identificador de 6 dígitos | FO-29, FO-24 |
+| Dirección de residencia | text | FO-23 |
+| Número de teléfono | tel | FO-29, FO-23 |
+| Correo electrónico | email (@unab.edu.co) | FO-29 |
+| EPS | text | FO-23 |
+| Nombre del contacto de emergencia | text | FO-23 |
+| Teléfono del contacto de emergencia | tel | FO-23 |
+| Representante legal o acudiente | text | FO-23 (firmas) |
 
-### 4.2 Empresa (8 campos)
+### 4.2 Empresa (7 campos)
 
-| Campo en el formulario | Control | Obligatorio | Documentos de origen |
-| --- | --- | --- | --- |
-| Nombre (escenario de práctica) | text | Sí | FO-37, FO-02, FO-22, FO-24 |
-| NIT | text | Sí | FO-02, FO-22 |
-| Sector Económico | select | Sí | FO-02, FO-22 |
-| Dirección | text | Sí | FO-02, FO-22, FO-29 |
-| Jornada | select | No | FO-29 |
-| Nombre del representante legal | text | Condicional* | FO-02, FO-22 |
-| Tipo de documento del representante legal | select | Condicional* | FO-02, FO-22 |
-| Número de documento del representante legal | text | Condicional* | FO-02, FO-22 |
+| Campo en el formulario | Control | Documentos de origen |
+| --- | --- | --- |
+| Nombre (escenario de práctica) | text | FO-37, FO-20, FO-22, FO-23, FO-24, FO-29, FO-30 |
+| NIT | text | FO-22 |
+| Dirección | text | FO-22, FO-29 |
+| Ciudad | text | FO-22 |
+| Jornada ordinaria | select | FO-29 |
+| Nombre del jefe de gestión humana | text | FO-23 |
+| Número de documento del jefe de gestión humana | text | FO-23 |
 
-\* Si se diligencia cualquier dato del representante legal, los tres pasan a ser obligatorios (validación en el formulario).
+### 4.3 Práctica (22 campos + 2 relaciones + 2 grupos repetibles)
 
-### 4.3 Práctica (29 campos + 2 relaciones)
+| Campo en el formulario | Control | Documentos de origen |
+| --- | --- | --- |
+| Estudiante | select (relación) | — |
+| Empresa | select (relación) | — |
+| Semestre de la práctica | select (Segundo–Quinto) | FO-22, FO-24, FO-37, FO-30 |
+| Periodos de práctica | number (1–4): cantidad de periodos; determina las filas del grupo «Periodos de la vinculación» | FO-24, FO-29 |
+| Curso / área de rotación | select (4 cursos del programa) | FO-29, FO-24, FO-22, FO-30 |
+| Tipo de vinculación | select (lista de FO-22) | FO-22 |
+| Fecha de inicio | date | FO-22, FO-29 |
+| Fecha de finalización | date (≥ inicio) | FO-22, FO-29 |
+| Días de trabajo | checklist | Sustenta el horario de la práctica |
+| Jornada de la mañana / tarde | time ×2 | FO-29 (AM/PM; el horario se considera igual para todos los días) |
+| Título del proyecto | text | FO-30 |
+| Necesidad del proyecto | text | FO-29 |
+| Descripción del proyecto | text | FO-29 |
+| Entregables del proyecto | text | FO-29 |
+| Presentación personal | select (3 literales de FO-29) | FO-29 |
+| ARL (aseguradora) | text | FO-22 |
+| Pagador de la ARL | select (las tres alternativas literales de FO-22) | FO-22 |
+| ¿Afiliado a la ARL al iniciar la práctica? | select (Sí/No) | FO-22 (rejilla SÍ/NO) |
+| ¿Recibió la capacitación de la UNAB sobre el SG-SST? | select (Sí/No) | FO-22 (rejilla SÍ/NO) |
+| Nivel de riesgo | select (I–V) | FO-22 |
+| Nombre del tutor empresarial | text | FO-20, FO-22, FO-29, FO-30 |
+| Cargo del tutor empresarial | text | FO-20, FO-22, FO-29, FO-30 |
+| Número de documento del tutor | text | FO-20 |
+| Teléfono del tutor | tel | FO-20, FO-29 |
+| Correo del tutor | email | FO-20, FO-29 |
+| **Periodos de la vinculación** | grupo repetible (1–4) | FO-37, FO-23 (tablas) |
+| **Rotaciones del plan de formación** | grupo repetible (1–8) | FO-29 (tabla de rotación) |
 
-| Campo en el formulario | Control | Obligatorio | Documentos de origen |
-| --- | --- | --- | --- |
-| Estudiante | select (relación con estudiantes) | Sí | — (relación entre entidades) |
-| Empresa | select (relación con empresas) | Sí | — (relación entre entidades) |
-| Periodo académico | text | Sí | FO-02, FO-24 |
-| Periodo de práctica | text | No | FO-29 |
-| Curso de práctica | text | No | FO-29 |
-| Fecha de inicio | date | Sí | FO-02, FO-22, FO-29 |
-| Fecha de finalización | date | Sí (≥ fecha de inicio) | FO-02, FO-22, FO-29 |
-| Duración (semanas) | number | No | FO-37 |
-| Duración (meses) | number | No | FO-02 |
-| Tipo de práctica | select | Sí | FO-02 |
-| Área de desarrollo | text | Sí | FO-02, FO-22, FO-24 |
-| Tipo de vinculación | select | Sí | FO-02, FO-22 |
-| Jornada | select | No | FO-02 |
-| Horario | text | No | FO-02 |
-| Dedicación (horas semanales) | number | No | FO-02 |
-| Remuneración | checkbox | No | FO-02 |
-| ARL (aseguradora) | text | Sí | FO-02 |
-| Pagador de la ARL | select | Sí | FO-02, FO-22 |
-| Nivel de riesgo | select (I–V) | Sí | FO-02 |
-| Nombre del tutor empresarial | text | Sí | FO-02, FO-22, FO-29 |
-| Cargo del tutor empresarial | text | No | FO-02, FO-29 |
-| Tipo de documento del tutor empresarial | select | No | FO-02 |
-| Número de documento del tutor empresarial | text | No | FO-02 |
-| Teléfono del tutor empresarial | tel | No | FO-02, FO-29 |
-| Correo electrónico del tutor empresarial | email | No | FO-02, FO-29 |
-| Nombre del profesor monitor | text | Sí | FO-02, FO-22, FO-29 |
-| Teléfono del profesor monitor | tel | No | FO-29 |
-| Teléfono institucional del profesor monitor | tel | No | FO-29 |
-| Correo electrónico del profesor monitor | email | No | FO-02, FO-29 |
+Grupo **periodos[]** (uno por periodo de práctica de la vinculación): semestre de la práctica (identificador de 6 dígitos), inicio y fin de clases (fase aula), inicio y fin de fase práctica, área de rotación (curso de ese periodo).
 
-Notas:
+Grupo **rotaciones[]** (una por área del plan de formación): área (curso), actividades y tareas de apoyo, días, tutor/instructor, objetivo de aprendizaje.
 
-- No se agregaron campos que no estuvieran en `labels.md`; los únicos campos técnicos añadidos son `id` (autoincremental) y las relaciones `estudianteId` / `empresaId`.
-- "Modalidad", "cantidad de prácticas", "programa académico" y datos del coordinador, la universidad y el programa se recuperarán de la sesión del coordinador en la implementación definitiva (ver sección 2).
+Derivados de la práctica (no se capturan): **duracionSemanas**, **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), **edad** del estudiante, y el bloque **sesion** completo.
 
-## 5. Esquema de almacenamiento
+## 5. Reglas de los datos
+
+1. **Identificadores de semestre** — seis dígitos: año (2026) + periodo académico (1 = primero, 6 = segundo) + tipo de programa (0 = profesional/tecnológico, 3 = Dual, 6 = extensión). Ej.: 202663 = segundo semestre de 2026, Dual. La cohorte del estudiante usa el identificador de su semestre de ingreso y las filas de periodos, el del semestre de cada una. El «Semestre de la práctica» del formulario es el ORDINAL del semestre que cursa el estudiante (Segundo–Quinto, 16-dic).
+2. **Periodos de práctica** — la vinculación declara de 1 a N periodos (N ≤ semestres del programa − 1 = 4) en «Periodos de práctica»; esa cantidad determina las filas del grupo repetible. No es obligatorio diligenciarlas todas, pero sí al menos una con información válida. Cada periodo lleva semestre (identificador de 6 dígitos), fechas de fase aula y de fase práctica, y área de rotación. Aplica a las tablas de FO-37 y FO-23.
+3. **Listas seleccionables** — cuando el campo tiene lista predefinida y el dato no coincide con ninguna opción, se deja sin selección o con su valor predeterminado; nunca se escoge una opción arbitraria (transformación «desplegable»).
+4. **Contrato de aprendizaje SENA** — duración máxima: (semestres del programa − 1) × 6 = 24 meses continuos (2 años).
+5. **Horarios de FO-29** — la casilla **AM** lleva la hora de inicio de la jornada de la mañana; la casilla **PM**, la hora de finalización de la tarde; si se trabaja los sábados, la casilla «Sábados» lleva la MISMA jornada registrada para el resto de la semana («inicio a fin»): no hay jornada especial por día (16-dic).
+
+## 6. Esquema de almacenamiento
 
 Una única clave en `localStorage` (`gestionPracticasFETT`) con la estructura:
 
 ```json
 {
-  "estudiantes": [{ "id": 1, "nombre": "…", "tipoDocumento": "CC", "…": "…" }],
-  "empresas": [{ "id": 1, "nombre": "…", "nit": "…", "…": "…" }],
-  "practicas": [{ "id": 1, "estudianteId": 1, "empresaId": 1, "…": "…" }]
+  "estudiantes": [{ "id": 1, "nombre": "…", "cohorte": "202413", "…": "…" }],
+  "empresas": [{ "id": 1, "nombre": "…", "ciudad": "…", "…": "…" }],
+  "practicas": [{
+    "id": 1, "estudianteId": 1, "empresaId": 1,
+    "periodos": [{ "semestre": "202663", "inicioClases": "…", "finClases": "…", "inicioFasePractica": "…", "finFasePractica": "…", "areaRotacion": "Práctica empresarial I: …" }],
+    "rotaciones": [{ "area": "…", "actividades": "…", "dias": "…", "tutor": "…", "objetivo": "…" }]
+  }]
 }
 ```
 
-- Identificadores autoincrementales por entidad.
-- Las prácticas referencian a estudiantes y empresas por `estudianteId` / `empresaId` (claves foráneas); no se duplican los datos personales o corporativos en el registro de práctica.
-- No es posible eliminar un estudiante o una empresa con prácticas asociadas: la aplicación informa la situación y bloquea la eliminación hasta resolver las relaciones.
+- Identificadores autoincrementales por entidad; las prácticas referencian por `estudianteId`/`empresaId` sin duplicar datos.
+- No se puede eliminar un estudiante o una empresa con prácticas asociadas.
+- Los registros antiguos pueden no tener los campos nuevos: el render los tolera («—»); al editar se completan.
+
+## 7. Importaciones
+
+`IMPORTACIONES` exige ahora: para estudiantes, las columnas «Dirección de residencia» y «Nombre del representante legal o acudiente» (y ya no «Semestre»); para empresas, «CIUDAD», «JEFE DE GESTIÓN HUMANA» y «DOCUMENTO DEL JEFE DE GESTIÓN HUMANA» (sin «SECTOR ECONÓMICO» ni representante legal). La cohorte importada se normaliza al identificador de 6 dígitos («2024-1» o «20241» → 202413; 202413 pasa igual). Las plantillas de origen deben actualizarse con esas columnas.

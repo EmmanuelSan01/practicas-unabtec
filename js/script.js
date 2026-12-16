@@ -42,7 +42,7 @@ const MENSAJES = {
 const COLUMNAS = {
   estudiantes: 8,
   empresas: 7,
-  practicas: 9,
+  practicas: 8,
 };
 
 const TIPOS_DOCUMENTO = {
@@ -62,6 +62,65 @@ const NIVELES_RIESGO = {
   IV: 'IV · Riesgo alto',
   V: 'V · Riesgo máximo',
 };
+
+/**
+ * Sesión estática del coordinador (etapa de entrega, 15-dic): datos del
+ * programa y de la coordinadora disponibles sin login. Es el espejo de valores
+ * del bloque `sesion` de lib/esquema-datos.js — cambia aquí y en el esquema.
+ * Los datos personales de la coordinadora (cédula, móvil, teléfono
+ * institucional y correo) NO viven aquí: viajan por variables de entorno del
+ * servidor (COORDINADOR_* en .env, ignorado por git) y `api/download.js` los
+ * inyecta en el bloque `sesion` de cada solicitud — el repo no los expone.
+ */
+const SESION = {
+  // El nombre SIN el prefijo «Facultad de»: las plantillas ya lo traen impreso
+  // en la prosa («la Facultad de ___ se complace…», FO-37) — con el prefijo
+  // el documento duplicaba («la Facultad de Facultad de…»).
+  facultad: 'Estudios Técnicos y Tecnológicos',
+  programa: 'Tecnología en Desarrollo de Software',
+  snies: '117232',
+  modalidad: 'Dual',
+  semestresPrograma: 5,
+  coordinador: {
+    nombre: 'Juliana Ramírez Arenas',
+    cargo: 'Coordinadora Tecnología de Desarrollo de Software',
+  },
+};
+
+/** Cursos de práctica del programa: literales EXACTOS de los desplegables de
+ *  FO-24/FO-29; cada curso es también el área de rotación de su periodo. */
+const CURSOS_PRACTICA = [
+  'Práctica empresarial I: Programación Básica Orientada a Objetos',
+  'Práctica empresarial II: Programación Web',
+  'Práctica empresarial III: Desarrollo de Software Aplicando IA',
+  'Práctica empresarial IV: Desarrollo de Software para la Transformación Digital',
+];
+
+/** Presentación personal del estudiante: literales EXACTOS del desplegable de FO-29. */
+const PRESENTACIONES_PERSONALES = [
+  'Presentación Institucional (Dotación Total / Parcial de la Empresa).',
+  'Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).',
+  'Presentación Casual (Jean formal, Blusa, Polo o Camisa).',
+];
+
+/** Máximo de meses continuos del contrato de aprendizaje SENA: (semestres − 1) × 6. */
+const MAXIMO_SENA_MESES = (SESION.semestresPrograma - 1) * 6;
+
+/** Máximo de periodos de práctica de una vinculación: semestres del programa − 1. */
+const MAXIMO_PERIODOS = SESION.semestresPrograma - 1;
+
+/** Filas de la tabla de rotación del formato (FO-29): tope de rotaciones por práctica. */
+const MAXIMO_ROTACIONES = 8;
+
+/** Identificador de semestre de 6 dígitos que contiene una fecha:
+ *  año + periodo (1 = primero, 6 = segundo) + tipo de programa (3 = Dual). */
+function identificadorSemestre(fechaISO) {
+  if (!fechaISO) return null;
+  const fecha = new Date(`${fechaISO}T00:00:00`);
+  if (Number.isNaN(fecha.getTime())) return null;
+  const periodo = fecha.getMonth() + 1 <= 6 ? '1' : '6';
+  return `${fecha.getFullYear()}${periodo}3`;
+}
 
 /** Estado global de la aplicación (en memoria, espejo de localStorage). */
 const data = {
@@ -190,14 +249,6 @@ function formatearPesos(monto) {
   }).format(monto);
 }
 
-/** Interpreta un valor escrito en pesos colombianos: acepta puntos, comas,
- *  espacios y el símbolo $ como separadores (ej.: «1.200.000» → 1200000). */
-function parsearPesos(valor) {
-  const digitos = String(valor).replace(/[^0-9]/g, '');
-  if (!/^\d{1,10}$/.test(digitos)) return null;
-  return Number(digitos);
-}
-
 /** Convierte un texto a MAYÚSCULAS SIN TILDES (conserva la Ñ) y compacta
  *  los espacios internos. Se usa para los valores del datalist de estudiantes. */
 function normalizarTexto(texto) {
@@ -225,61 +276,6 @@ function calcularDuracionSemanas(fechaInicioISO, fechaFinISO) {
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) return null;
   const dias = Math.floor((fin - inicio) / MS_POR_DIA);
   return Math.ceil(dias / 7);
-}
-
-/**
- * Convierte una duración en semanas a meses, considerando que un mes
- * equivale exactamente a 4 semanas. El resultado se redondea a un decimal.
- * Nota: implementada para su uso posterior (generación de documentos);
- * por ahora no se invoca ni su resultado se almacena.
- * @returns {number|null}
- */
-function calcularDuracionMeses(duracionSemanas) {
-  if (duracionSemanas === null || duracionSemanas === undefined) return null;
-  return Math.round((duracionSemanas / 4) * 10) / 10;
-}
-
-/** Orden canónico de los días de la semana. */
-const ORDEN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-
-/**
- * Formatea el horario de la práctica para los documentos: los días se
- * agrupan («martes a jueves») cuando son consecutivos o se enumeran con «y»
- * antes del último («lunes, martes y jueves») cuando no, y a continuación
- * vienen los rangos de la jornada.
- * Ej.: «martes a jueves de 08:00 a 12:00 y de 14:00 a 18:00», o
- * «lunes a viernes de 08:00 a 12:00» cuando hay un solo bloque horario.
- * @returns {string|null} El horario formateado o null si no hay días.
- */
-function formatearHorario(diasTrabajo, jornadaManana, jornadaTarde) {
-  const dias = [...new Set(
-    (Array.isArray(diasTrabajo) ? diasTrabajo : [])
-      .map((dia) => String(dia).trim().toLowerCase())
-      .filter(Boolean)
-  )].sort((a, b) => {
-    const posicionA = ORDEN_DIAS.findIndex((dia) => dia.toLowerCase() === a);
-    const posicionB = ORDEN_DIAS.findIndex((dia) => dia.toLowerCase() === b);
-    return (posicionA === -1 ? 99 : posicionA) - (posicionB === -1 ? 99 : posicionB);
-  });
-  if (!dias.length) return null;
-
-  const posiciones = dias.map((dia) => ORDEN_DIAS.findIndex((diaCanonico) => diaCanonico.toLowerCase() === dia));
-  const consecutivos = dias.length >= 2
-    && posiciones.every((posicion, i) => posicion !== -1 && (i === 0 || posicion === posiciones[i - 1] + 1));
-
-  let textoDias;
-  if (dias.length === 1) {
-    textoDias = dias[0];
-  } else if (consecutivos) {
-    textoDias = `${dias[0]} a ${dias[dias.length - 1]}`;
-  } else {
-    textoDias = `${dias.slice(0, -1).join(', ')} y ${dias[dias.length - 1]}`;
-  }
-
-  const rangos = [];
-  if (jornadaManana && jornadaManana.inicio && jornadaManana.fin) rangos.push(`de ${jornadaManana.inicio} a ${jornadaManana.fin}`);
-  if (jornadaTarde && jornadaTarde.inicio && jornadaTarde.fin) rangos.push(`de ${jornadaTarde.inicio} a ${jornadaTarde.fin}`);
-  return rangos.length ? `${textoDias} ${rangos.join(' y ')}` : textoDias;
 }
 
 /**
@@ -430,32 +426,30 @@ const REGLAS = {
     lugarExpedicion: { requerido: true, tipo: 'texto', maxLen: 32 },
     fechaNacimiento: { requerido: true, tipo: 'fecha' },
     idEstudiantil: { requerido: true, tipo: 'texto', minLen: 9, maxLen: 11, patron: /^[A-Za-z0-9-]+$/, mensaje: 'Ingrese un ID estudiantil válido (ej.: U01234567).' },
-    cohorte: { requerido: true, tipo: 'texto', minLen: 5, maxLen: 20 },
-    semestre: { requerido: true, tipo: 'numero', min: 1, max: 10 },
+    cohorte: { requerido: true, tipo: 'texto', patron: /^[0-9]{6}$/, mensaje: 'La cohorte es el identificador de 6 dígitos del semestre de ingreso: año + periodo (1 o 6) + 3 (ej.: 202413).' },
+    direccion: { requerido: true, tipo: 'texto', minLen: 8, maxLen: 128 },
     telefono: { requerido: true, tipo: 'telefono' },
     correo: { requerido: true, tipo: 'email', patron: /@unab\.edu\.co$/i, mensaje: 'El correo electrónico debe ser institucional (@unab.edu.co).' },
     eps: { requerido: true, tipo: 'texto', maxLen: 60 },
     contactoEmergenciaNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
     contactoEmergenciaTelefono: { requerido: true, tipo: 'telefono' },
+    representanteLegalNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
   },
   empresas: {
     nombre: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
     nit: { requerido: true, tipo: 'texto', maxLen: 14, patron: /^[0-9]{6,12}(\.[0-9]{3})*(-[0-9])?$/, mensaje: 'Ingrese un NIT válido (ej.: 890200499-9 o 890.200.499-9).' },
-    sectorEconomico: { requerido: true },
     direccion: { requerido: true, tipo: 'texto', minLen: 8, maxLen: 128 },
+    ciudad: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 48 },
     jornada: { requerido: true },
-    representanteLegalNombre: { tipo: 'texto', maxLen: 96 },
-    representanteLegalTipoDocumento: {},
-    representanteLegalNumeroDocumento: { tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
+    jefeGestionHumanaNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
+    jefeGestionHumanaDocumento: { requerido: true, tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
   },
   practicas: {
     estudiante: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 96 },
     empresa: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
-    periodoAcademico: { requerido: true, tipo: 'texto', minLen: 4, maxLen: 10 },
+    semestre: { requerido: true },
     periodoPractica: { requerido: true, tipo: 'numero', min: 1, max: 4 },
-    cursoPractica: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 32 },
-    tipoPractica: { requerido: true },
-    areaDesarrollo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 48 },
+    cursoPractica: { requerido: true },
     tipoVinculacion: { requerido: true },
     fechaInicio: { requerido: true, tipo: 'fecha' },
     fechaFin: { requerido: true, tipo: 'fecha' },
@@ -464,21 +458,21 @@ const REGLAS = {
     mananaFin: { tipo: 'hora', min: '10:00', max: '12:00' },
     tardeInicio: { tipo: 'hora', min: '12:00', max: '14:00' },
     tardeFin: { tipo: 'hora', min: '17:00', max: '19:00' },
-    dedicacionHoras: { tipo: 'numero', min: 6, max: 42 },
-    auxilioEconomico: { tipo: 'pesos' },
+    proyectoTitulo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 96 },
+    proyectoNecesidad: { requerido: true, tipo: 'texto', minLen: 8, maxLen: 240 },
+    proyectoDescripcion: { requerido: true, tipo: 'texto', minLen: 8, maxLen: 512 },
+    proyectoEntregables: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 240 },
+    presentacionPersonal: { requerido: true },
     arl: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 60 },
     pagadorArl: { requerido: true },
+    afiliadoArl: { requerido: true },
+    capacitacionSgsst: { requerido: true },
     nivelRiesgo: { requerido: true },
     tutorEmpresarialNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
     tutorEmpresarialCargo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 64 },
-    tutorEmpresarialTipoDocumento: { requerido: true },
     tutorEmpresarialNumeroDocumento: { requerido: true, tipo: 'texto', patron: /^[0-9]{5,20}$/, mensaje: 'El número de documento debe contener solo números (5 a 20 dígitos).' },
     tutorEmpresarialTelefono: { requerido: true, tipo: 'telefono' },
     tutorEmpresarialCorreo: { requerido: true, tipo: 'email' },
-    profesorMonitorNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
-    profesorMonitorTelefono: { requerido: true, tipo: 'telefono' },
-    profesorMonitorExtensionInstitucional: { tipo: 'texto', patron: /^[0-9]{2,4}$/, mensaje: 'La extensión debe contener entre 2 y 4 dígitos.' },
-    profesorMonitorCorreo: { requerido: true, tipo: 'email', patron: /@unab\.edu\.co$/i, mensaje: 'El correo electrónico debe ser institucional (@unab.edu.co).' },
   },
 };
 
@@ -586,17 +580,6 @@ function validarFormulario(entidad) {
         }
         break;
       }
-      case 'pesos': {
-        const monto = parsearPesos(valor);
-        if (monto === null) {
-          errores[campo] = 'Ingrese el valor solo con números (ej.: 1.200.000).';
-        } else if (monto <= 0) {
-          errores[campo] = 'El auxilio económico debe ser mayor que cero.';
-        } else {
-          valores[campo] = monto;
-        }
-        break;
-      }
       case 'booleano': {
         valores[campo] = !!valor;
         break;
@@ -639,14 +622,8 @@ function validacionesAdicionales(entidad, valores, errores) {
   }
 
   if (entidad === 'empresas') {
-    const nombre = valores.representanteLegalNombre;
-    const tipo = valores.representanteLegalTipoDocumento;
-    const numero = valores.representanteLegalNumeroDocumento;
-    if ((nombre || tipo || numero) && (!nombre || !tipo || !numero)) {
-      if (!nombre) errores.representanteLegalNombre = 'Complete el nombre si diligencia datos del representante legal.';
-      if (!tipo) errores.representanteLegalTipoDocumento = 'Seleccione el tipo de documento del representante legal.';
-      if (!numero) errores.representanteLegalNumeroDocumento = 'Complete el número de documento del representante legal.';
-    }
+    // Sin validaciones extra: los campos del jefe de gestión humana son
+    // obligatorios por REGLAS (el acta de inicio los exige completos).
   }
 
   if (entidad === 'practicas') {
@@ -711,7 +688,9 @@ function validacionesAdicionales(entidad, valores, errores) {
     }
     valores.jornadaTarde = tardeCompleta ? { inicio: valores.tardeInicio, fin: valores.tardeFin } : null;
 
-    // Debe configurarse al menos una jornada (mañana o tarde).
+    // Debe configurarse al menos una jornada (mañana o tarde). El horario
+    // registrado se considera igual para todos los días seleccionados,
+    // sábados incluidos: no hay jornada especial por día.
     if (!valores.jornadaManana && !valores.jornadaTarde && !errores.mananaInicio && !errores.tardeInicio) {
       errores.mananaInicio = 'Configure al menos una jornada (mañana o tarde).';
     }
@@ -721,6 +700,274 @@ function validacionesAdicionales(entidad, valores, errores) {
     delete valores.mananaFin;
     delete valores.tardeInicio;
     delete valores.tardeFin;
+
+    // Periodos de práctica de la vinculación (grupo repetible del formulario).
+    const leidosPeriodos = leerPeriodos();
+    if (leidosPeriodos.error) errores.periodos = leidosPeriodos.error;
+    valores.periodos = leidosPeriodos.periodos;
+
+    // Rotación por áreas del plan de formación (grupo repetible del formulario).
+    const leidasRotaciones = leerRotaciones();
+    if (leidasRotaciones.error) errores.rotaciones = leidasRotaciones.error;
+    valores.rotaciones = leidasRotaciones.rotaciones;
+  }
+}
+
+/* ---------- Grupos repetibles de la práctica (periodos y rotaciones) ---------- */
+
+/** Opciones <option> de los cursos de práctica, con la seleccionada marcada. */
+function opcionesCursos(seleccionada) {
+  return CURSOS_PRACTICA.map((curso) =>
+    `<option value="${esc(curso)}"${curso === seleccionada ? ' selected' : ''}>${esc(curso)}</option>`
+  ).join('');
+}
+
+/** Fila de un periodo de la vinculación: semestre + fechas de fase aula y práctica + área. */
+function filaPeriodoHTML(datos = {}) {
+  const valor = (campo) => esc(datos[campo] || '');
+  return `
+    <div class="grupo-repetible">
+      <div class="grupo-repetible-cabecera">
+        <strong class="grupo-titulo">Periodo</strong>
+      </div>
+      <div class="campos">
+        <div class="campo">
+          <label>Semestre de la práctica <span class="obligatorio">*</span></label>
+          <input type="text" data-campo="semestre" value="${valor('semestre')}" placeholder="Ej.: 202663" inputmode="numeric">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Inicio de clases (fase aula) <span class="obligatorio">*</span></label>
+          <input type="date" data-campo="inicioClases" value="${valor('inicioClases')}">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Fin de clases (fase aula) <span class="obligatorio">*</span></label>
+          <input type="date" data-campo="finClases" value="${valor('finClases')}">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Inicio de fase práctica <span class="obligatorio">*</span></label>
+          <input type="date" data-campo="inicioFasePractica" value="${valor('inicioFasePractica')}">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Fin de fase práctica <span class="obligatorio">*</span></label>
+          <input type="date" data-campo="finFasePractica" value="${valor('finFasePractica')}">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Área de rotación (curso) <span class="obligatorio">*</span></label>
+          <select data-campo="areaRotacion">
+            <option value="">Seleccione…</option>
+            ${opcionesCursos(datos.areaRotacion)}
+          </select>
+          <small class="error-msg"></small>
+        </div>
+      </div>
+    </div>`;
+}
+
+/** Fila de una rotación del plan de formación: área + actividades, días, tutor y objetivo. */
+function filaRotacionHTML(datos = {}) {
+  const valor = (campo) => esc(datos[campo] || '');
+  return `
+    <div class="grupo-repetible">
+      <div class="grupo-repetible-cabecera">
+        <strong class="grupo-titulo">Rotación</strong>
+        <button type="button" class="btn-quitar-grupo" title="Quitar rotación" aria-label="Quitar rotación">&times;</button>
+      </div>
+      <div class="campos">
+        <div class="campo">
+          <label>Área de rotación (curso) <span class="obligatorio">*</span></label>
+          <select data-campo="area">
+            <option value="">Seleccione…</option>
+            ${opcionesCursos(datos.area)}
+          </select>
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Actividades y tareas de apoyo <span class="obligatorio">*</span></label>
+          <input type="text" data-campo="actividades" value="${valor('actividades')}" maxlength="240" placeholder="Qué hará el estudiante en el área">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Días <span class="obligatorio">*</span></label>
+          <input type="text" data-campo="dias" value="${valor('dias')}" maxlength="48" placeholder="Ej.: martes a jueves">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Tutor / instructor <span class="obligatorio">*</span></label>
+          <input type="text" data-campo="tutor" value="${valor('tutor')}" maxlength="96" placeholder="Quien acompaña en el área">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
+          <label>Objetivo de aprendizaje <span class="obligatorio">*</span></label>
+          <input type="text" data-campo="objetivo" value="${valor('objetivo')}" maxlength="240" placeholder="Qué debe aprender el estudiante">
+          <small class="error-msg"></small>
+        </div>
+      </div>
+    </div>`;
+}
+
+/** Lee los inputs marcados con data-campo dentro de una fila del grupo. */
+function leerCamposFila(fila) {
+  const datos = {};
+  for (const input of fila.querySelectorAll('[data-campo]')) {
+    datos[input.dataset.campo] = input.value.trim();
+  }
+  return datos;
+}
+
+/** ¿Toda la fila está vacía? (las filas vacías se ignoran al guardar). */
+function filaVacia(datos) {
+  return !Object.values(datos).some(Boolean);
+}
+
+/** Reordena los títulos («Periodo N») tras agregar o quitar filas. */
+function renumerarGrupos(contenedor, prefijo) {
+  contenedor.querySelectorAll('.grupo-titulo').forEach((titulo, indice) => {
+    titulo.textContent = `${prefijo} ${indice + 1}`;
+  });
+}
+
+/** Limpia el error a nivel de grupo (se recalcula al volver a enviar). */
+function limpiarErrorGrupo(idContenedor) {
+  const contenedor = document.getElementById(idContenedor);
+  if (!contenedor) return;
+  contenedor.classList.remove('invalido');
+  const mensaje = contenedor.querySelector('.error-msg');
+  if (mensaje) mensaje.textContent = '';
+}
+
+/** Agrega una fila al grupo de periodos y renumera los títulos. */
+function agregarFilaPeriodo(datos = {}) {
+  const contenedor = document.getElementById('lista-periodos');
+  contenedor.insertAdjacentHTML('beforeend', filaPeriodoHTML(datos));
+  renumerarGrupos(contenedor, 'Periodo');
+  limpiarErrorGrupo('grupo-periodos');
+}
+
+/** Agrega una fila al grupo de rotaciones y renumera los títulos. */
+function agregarFilaRotacion(datos = {}) {
+  const contenedor = document.getElementById('lista-rotaciones');
+  contenedor.insertAdjacentHTML('beforeend', filaRotacionHTML(datos));
+  renumerarGrupos(contenedor, 'Rotación');
+  limpiarErrorGrupo('grupo-rotaciones');
+}
+
+/** Lee y valida los periodos de la vinculación: { periodos } o { periodos, error }. */
+function leerPeriodos() {
+  const periodos = [];
+  for (const fila of document.querySelectorAll('#lista-periodos .grupo-repetible')) {
+    const datos = leerCamposFila(fila);
+    if (filaVacia(datos)) continue;
+    periodos.push(datos);
+  }
+
+  if (!periodos.length) return { periodos, error: 'Declare al menos un periodo de práctica de la vinculación.' };
+  if (periodos.length > MAXIMO_PERIODOS) {
+    return { periodos, error: `La vinculación no puede superar los ${MAXIMO_PERIODOS} periodos del programa (semestres − 1).` };
+  }
+  for (let i = 0; i < periodos.length; i += 1) {
+    const periodo = periodos[i];
+    const numero = i + 1;
+    if (!/^\d{6}$/.test(periodo.semestre)) {
+      return { periodos, error: `Periodo ${numero}: el semestre es el identificador de 6 dígitos (ej.: 202663).` };
+    }
+    if (!periodo.inicioClases || !periodo.finClases) {
+      return { periodos, error: `Periodo ${numero}: complete las fechas de la fase aula.` };
+    }
+    if (periodo.finClases < periodo.inicioClases) {
+      return { periodos, error: `Periodo ${numero}: el fin de clases no puede ser anterior al inicio.` };
+    }
+    if (!periodo.inicioFasePractica || !periodo.finFasePractica) {
+      return { periodos, error: `Periodo ${numero}: complete las fechas de la fase práctica.` };
+    }
+    if (periodo.finFasePractica < periodo.inicioFasePractica) {
+      return { periodos, error: `Periodo ${numero}: el fin de la fase práctica no puede ser anterior al inicio.` };
+    }
+    if (!CURSOS_PRACTICA.includes(periodo.areaRotacion)) {
+      return { periodos, error: `Periodo ${numero}: seleccione el área de rotación (curso del programa).` };
+    }
+  }
+  return { periodos };
+}
+
+/** Lee y valida las rotaciones del plan de formación: { rotaciones } o { rotaciones, error }. */
+function leerRotaciones() {
+  const rotaciones = [];
+  for (const fila of document.querySelectorAll('#lista-rotaciones .grupo-repetible')) {
+    const datos = leerCamposFila(fila);
+    if (filaVacia(datos)) continue;
+    rotaciones.push(datos);
+  }
+
+  if (!rotaciones.length) return { rotaciones, error: 'Declare al menos una rotación del plan de formación.' };
+  if (rotaciones.length > MAXIMO_ROTACIONES) {
+    return { rotaciones, error: `La tabla de rotación del formato admite hasta ${MAXIMO_ROTACIONES} filas.` };
+  }
+  for (let i = 0; i < rotaciones.length; i += 1) {
+    const rotacion = rotaciones[i];
+    const numero = i + 1;
+    if (!CURSOS_PRACTICA.includes(rotacion.area)) {
+      return { rotaciones, error: `Rotación ${numero}: seleccione el área de rotación (curso del programa).` };
+    }
+    if (!rotacion.actividades || !rotacion.dias || !rotacion.tutor || !rotacion.objetivo) {
+      return { rotaciones, error: `Rotación ${numero}: complete actividades, días, tutor y objetivo de aprendizaje.` };
+    }
+  }
+  return { rotaciones };
+}
+
+/** Renderiza el grupo de periodos: tantas filas como «Periodos de práctica»
+ *  declare (mínimo una), conservando los datos ya digitados. */
+function renderizarPeriodos(lista) {
+  const contenedor = document.getElementById('lista-periodos');
+  contenedor.innerHTML = '';
+  const periodos = Array.isArray(lista) ? lista.filter((item) => item && typeof item === 'object') : [];
+  const entrada = document.getElementById('pra-periodoPractica');
+  const declarados = Math.min(
+    MAXIMO_PERIODOS,
+    Math.max(Number(entrada?.value) || 1, periodos.length || 1)
+  );
+  for (let i = 0; i < declarados; i += 1) agregarFilaPeriodo(periodos[i] || {});
+}
+
+/** Sincroniza las filas del grupo con la cantidad declarada en
+ *  «Periodos de práctica», conservando lo ya digitado en las filas vigentes. */
+function sincronizarFilasPeriodos() {
+  const filas = [...document.querySelectorAll('#lista-periodos .grupo-repetible')];
+  renderizarPeriodos(filas.map((fila) => leerCamposFila(fila)));
+}
+
+/** Renderiza las rotaciones del registro en edición (o una fila vacía inicial). */
+function renderizarRotaciones(lista) {
+  const contenedor = document.getElementById('lista-rotaciones');
+  contenedor.innerHTML = '';
+  const rotaciones = Array.isArray(lista) ? lista.filter((item) => item && typeof item === 'object') : [];
+  if (!rotaciones.length) {
+    agregarFilaRotacion();
+    return;
+  }
+  for (const rotacion of rotaciones) agregarFilaRotacion(rotacion);
+}
+
+/** Cableado de los grupos repetibles y de la cantidad declarada de periodos. */
+function configurarGruposPractica() {
+  document.getElementById('agregar-rotacion').addEventListener('click', () => agregarFilaRotacion());
+
+  // «Periodos de práctica» determina cuántas filas muestra el grupo.
+  document.getElementById('pra-periodoPractica').addEventListener('input', sincronizarFilasPeriodos);
+
+  // Quitar filas por delegación, renumerando los títulos de cada grupo.
+  for (const [id, prefijo] of [['lista-rotaciones', 'Rotación']]) {
+    document.getElementById(id).addEventListener('click', (evento) => {
+      const boton = evento.target.closest('.btn-quitar-grupo');
+      if (!boton) return;
+      boton.closest('.grupo-repetible').remove();
+      renumerarGrupos(document.getElementById(id), prefijo);
+    });
   }
 }
 
@@ -731,6 +978,17 @@ function marcarError(entidad, campo, mensaje) {
   // Los grupos de casillas (checklist de días) marcan su propio contenedor.
   if (campo === 'diasTrabajo') {
     const contenedor = document.getElementById('grupo-dias-trabajo');
+    if (contenedor) {
+      contenedor.classList.add('invalido');
+      const mensajeElemento = contenedor.querySelector('.error-msg');
+      if (mensajeElemento) mensajeElemento.textContent = mensaje;
+    }
+    return;
+  }
+
+  // Los grupos repetibles (periodos y rotaciones) marcan su fieldset.
+  if (campo === 'periodos' || campo === 'rotaciones') {
+    const contenedor = document.getElementById(`grupo-${campo}`);
     if (contenedor) {
       contenedor.classList.add('invalido');
       const mensajeElemento = contenedor.querySelector('.error-msg');
@@ -900,7 +1158,7 @@ function filaEstudiante(r) {
       <td>${esc(r.nombre)}</td>
       <td>${esc(r.tipoDocumento)} ${esc(r.numeroDocumento)}</td>
       <td>${esc(r.idEstudiantil) || '—'}</td>
-      <td>${r.semestre ?? '—'}</td>
+      <td>${esc(r.cohorte) || '—'}</td>
       <td>${esc(r.telefono) || '—'}</td>
       <td>${esc(r.correo) || '—'}</td>
       <td class="col-acciones">${botonesAccion(r.id, 'estudiantes')}</td>
@@ -914,9 +1172,9 @@ function filaEmpresa(r) {
       <td>${r.id}</td>
       <td>${esc(r.nombre)}</td>
       <td>${esc(r.nit)}</td>
-      <td>${esc(r.sectorEconomico) || '—'}</td>
+      <td>${esc(r.ciudad) || '—'}</td>
       <td>${esc(r.direccion)}</td>
-      <td>${esc(r.representanteLegalNombre) || '—'}</td>
+      <td>${esc(r.jefeGestionHumanaNombre) || '—'}</td>
       <td class="col-acciones">${botonesAccion(r.id, 'empresas')}</td>
     </tr>`;
 }
@@ -933,9 +1191,8 @@ function filaPractica(r) {
       <td>${r.id}</td>
       <td>${estudiante ? esc(estudiante.nombre) : '<em>No encontrado</em>'}</td>
       <td>${empresa ? esc(empresa.nombre) : '<em>No encontrado</em>'}</td>
-      <td>${esc(r.periodoAcademico) || '—'}</td>
-      <td>${esc(r.tipoPractica) || '—'}</td>
-      <td>${esc(r.areaDesarrollo) || '—'}</td>
+      <td>${esc(r.semestre) || '—'}</td>
+      <td>${esc(r.cursoPractica) || '—'}</td>
       <td>${fechas}</td>
       <td>${esc(r.tutorEmpresarialNombre) || '—'}</td>
       <td class="col-acciones">${botonesAccion(r.id, 'practicas')}</td>
@@ -975,14 +1232,15 @@ const DETALLES = {
         ['numeroDocumento', 'Número de documento'],
         ['lugarExpedicion', 'Lugar de expedición'],
         ['fechaNacimiento', 'Fecha de nacimiento'],
+        ['direccion', 'Dirección de residencia'],
       ],
     },
     {
       titulo: 'Datos académicos',
       campos: [
         ['idEstudiantil', 'ID estudiantil'],
-        ['semestre', 'Semestre'],
-        ['cohorte', 'Cohorte'],
+        ['cohorte', 'Cohorte (semestre de ingreso)'],
+        ['representanteLegalNombre', 'Representante legal o acudiente'],
       ],
     },
     {
@@ -1007,17 +1265,16 @@ const DETALLES = {
       campos: [
         ['nombre', 'Nombre'],
         ['nit', 'NIT'],
-        ['sectorEconomico', 'Sector económico'],
         ['direccion', 'Dirección'],
+        ['ciudad', 'Ciudad'],
         ['jornada', 'Jornada'],
       ],
     },
     {
-      titulo: 'Representante legal',
+      titulo: 'Jefe de gestión humana',
       campos: [
-        ['representanteLegalNombre', 'Nombre completo'],
-        ['representanteLegalTipoDocumento', 'Tipo de documento'],
-        ['representanteLegalNumeroDocumento', 'Número de documento'],
+        ['jefeGestionHumanaNombre', 'Nombre completo'],
+        ['jefeGestionHumanaDocumento', 'Número de documento'],
       ],
     },
   ],
@@ -1027,22 +1284,18 @@ const DETALLES = {
       campos: [
         ['estudianteId', 'Estudiante'],
         ['empresaId', 'Empresa'],
-        ['periodoAcademico', 'Periodo académico'],
-        ['periodoPractica', 'Periodo de práctica'],
-        ['cursoPractica', 'Curso de práctica'],
-        ['tipoPractica', 'Tipo de práctica'],
+        ['semestre', 'Semestre de la práctica'],
+        ['periodoPractica', 'Periodos de práctica'],
+        ['cursoPractica', 'Curso / área de rotación'],
         ['tipoVinculacion', 'Tipo de vinculación'],
-        ['areaDesarrollo', 'Área de desarrollo'],
       ],
     },
     {
-      titulo: 'Fechas y dedicación',
+      titulo: 'Fechas',
       campos: [
         ['fechaInicio', 'Fecha de inicio'],
         ['fechaFin', 'Fecha de finalización'],
         ['duracionSemanas', 'Duración (semanas)'],
-        ['dedicacionHoras', 'Dedicación (horas semanales)'],
-        ['auxilioEconomico', 'Auxilio económico (mensual)'],
       ],
     },
     {
@@ -1054,10 +1307,35 @@ const DETALLES = {
       ],
     },
     {
+      titulo: 'Periodos de la vinculación',
+      campos: [
+        ['periodos', 'Periodos de práctica'],
+        ['numeroPracticas', 'Número de prácticas'],
+      ],
+    },
+    {
+      titulo: 'Rotación por áreas',
+      campos: [
+        ['rotaciones', 'Rotaciones del plan de formación'],
+      ],
+    },
+    {
+      titulo: 'Proyecto empresarial',
+      campos: [
+        ['proyectoTitulo', 'Título'],
+        ['proyectoNecesidad', 'Necesidad'],
+        ['proyectoDescripcion', 'Descripción'],
+        ['proyectoEntregables', 'Entregables'],
+        ['presentacionPersonal', 'Presentación personal'],
+      ],
+    },
+    {
       titulo: 'Seguridad social',
       campos: [
         ['arl', 'ARL'],
         ['pagadorArl', 'Pagador de la ARL'],
+        ['afiliadoArl', '¿Afiliado a la ARL al iniciar la práctica?'],
+        ['capacitacionSgsst', '¿Recibió la capacitación UNAB sobre el SG-SST?'],
         ['nivelRiesgo', 'Nivel de riesgo'],
       ],
     },
@@ -1066,19 +1344,9 @@ const DETALLES = {
       campos: [
         ['tutorEmpresarialNombre', 'Nombre completo'],
         ['tutorEmpresarialCargo', 'Cargo'],
-        ['tutorEmpresarialTipoDocumento', 'Tipo de documento'],
         ['tutorEmpresarialNumeroDocumento', 'Número de documento'],
         ['tutorEmpresarialTelefono', 'Teléfono'],
         ['tutorEmpresarialCorreo', 'Correo electrónico'],
-      ],
-    },
-    {
-      titulo: 'Profesor monitor',
-      campos: [
-        ['profesorMonitorNombre', 'Nombre completo'],
-        ['profesorMonitorTelefono', 'Teléfono'],
-        ['profesorMonitorExtensionInstitucional', 'Extensión institucional'],
-        ['profesorMonitorCorreo', 'Correo electrónico'],
       ],
     },
   ],
@@ -1102,12 +1370,24 @@ function formatearCampo(entidad, clave, registro) {
   if (clave === 'jornadaManana' || clave === 'jornadaTarde') {
     return valor && valor.inicio && valor.fin ? esc(`${valor.inicio} a ${valor.fin}`) : '—';
   }
-  if (valor === null || valor === undefined || valor === '') return '—';
-  if (clave === 'auxilioEconomico') return esc(formatearPesos(valor));
-  if (clave.startsWith('fecha')) return formatearFecha(valor);
-  if (clave === 'tipoDocumento' || clave === 'representanteLegalTipoDocumento' || clave === 'tutorEmpresarialTipoDocumento') {
-    return esc(TIPOS_DOCUMENTO[valor] || valor);
+  if (clave === 'periodos') {
+    if (!Array.isArray(valor) || !valor.length) return '—';
+    return valor.map((periodo) => {
+      const fechas = `${formatearFecha(periodo.inicioFasePractica)} – ${formatearFecha(periodo.finFasePractica)}`;
+      return esc(`${periodo.semestre} · aula: ${formatearFecha(periodo.inicioClases)} – ${formatearFecha(periodo.finClases)} · práctica: ${fechas} · ${periodo.areaRotacion}`);
+    }).join('<br>');
   }
+  if (clave === 'rotaciones') {
+    if (!Array.isArray(valor) || !valor.length) return '—';
+    return valor.map((rotacion) => esc(`${rotacion.area} · ${rotacion.dias} · ${rotacion.tutor} · ${rotacion.objetivo}`)).join('<br>');
+  }
+  if (clave === 'numeroPracticas') {
+    if (registro.periodoPractica != null) return String(registro.periodoPractica);
+    return Array.isArray(registro.periodos) ? String(registro.periodos.length) : '—';
+  }
+  if (valor === null || valor === undefined || valor === '') return '—';
+  if (clave.startsWith('fecha')) return formatearFecha(valor);
+  if (clave === 'tipoDocumento') return esc(TIPOS_DOCUMENTO[valor] || valor);
   if (clave === 'nivelRiesgo') return esc(NIVELES_RIESGO[valor] || valor);
   return esc(String(valor));
 }
@@ -1167,11 +1447,13 @@ function alternarDetalle(entidad, id) {
 
 /** Documentos disponibles, según la sección 1 de analisis-campos.md. */
 const DOCUMENTOS = [
+  { codigo: 'GDO02-02-FO-20', nombre: 'Compromiso del tutor/instructor durante la práctica Dual', extension: 'docx' },
   { codigo: 'GDO02-02-FO-37', nombre: 'Carta de presentación de practicantes de la modalidad Dual', extension: 'docx' },
-  { codigo: 'GRI03-01-FO-02', nombre: 'Acta de Inicio de Práctica Profesional', extension: 'docx' },
   { codigo: 'GRI03-01-FO-22', nombre: 'Supervisión de condiciones iniciales de seguridad y salud en la práctica — Dual', extension: 'docx' },
-  { codigo: 'GDO02-02-FO-29', nombre: 'Plan de Formación en la Organización', extension: 'xlsx' },
+  { codigo: 'GRI03-01-FO-23', nombre: 'Acta de inicio para fase práctica — programa Dual', extension: 'docx' },
   { codigo: 'GDO02-02-FO-24', nombre: 'Informe de Seguimiento fase práctica', extension: 'xlsx' },
+  { codigo: 'GDO02-02-FO-29', nombre: 'Plan de Formación en la Organización', extension: 'xlsx' },
+  { codigo: 'GDO02-02-FO-30', nombre: 'Evaluación del Proyecto Empresarial', extension: 'xlsx' },
 ];
 
 /** Ícono representativo del documento según su extensión de archivo. */
@@ -1266,21 +1548,20 @@ function actualizarEstadoModalDocumentos() {
 const CAMPOS_DATOS = {
   estudiante: [
     'nombre', 'tipoDocumento', 'numeroDocumento', 'lugarExpedicion', 'fechaNacimiento',
-    'idEstudiantil', 'cohorte', 'semestre', 'telefono', 'correo', 'eps',
-    'contactoEmergenciaNombre', 'contactoEmergenciaTelefono',
+    'idEstudiantil', 'cohorte', 'direccion', 'telefono', 'correo', 'eps',
+    'contactoEmergenciaNombre', 'contactoEmergenciaTelefono', 'representanteLegalNombre',
   ],
   empresa: [
-    'nombre', 'nit', 'sectorEconomico', 'direccion', 'jornada',
-    'representanteLegalNombre', 'representanteLegalTipoDocumento', 'representanteLegalNumeroDocumento',
+    'nombre', 'nit', 'direccion', 'ciudad', 'jornada',
+    'jefeGestionHumanaNombre', 'jefeGestionHumanaDocumento',
   ],
   practica: [
-    'periodoAcademico', 'periodoPractica', 'cursoPractica', 'tipoPractica', 'areaDesarrollo',
-    'tipoVinculacion', 'fechaInicio', 'fechaFin', 'diasTrabajo', 'jornadaManana', 'jornadaTarde',
-    'dedicacionHoras', 'auxilioEconomico', 'duracionSemanas', 'arl', 'pagadorArl', 'nivelRiesgo',
-    'tutorEmpresarialNombre', 'tutorEmpresarialCargo', 'tutorEmpresarialTipoDocumento',
+    'semestre', 'periodoPractica', 'cursoPractica', 'tipoVinculacion', 'fechaInicio', 'fechaFin',
+    'diasTrabajo', 'jornadaManana', 'jornadaTarde',
+    'proyectoTitulo', 'proyectoNecesidad', 'proyectoDescripcion', 'proyectoEntregables',
+    'presentacionPersonal', 'duracionSemanas', 'periodos', 'rotaciones', 'arl',
+    'pagadorArl', 'afiliadoArl', 'capacitacionSgsst', 'nivelRiesgo', 'tutorEmpresarialNombre', 'tutorEmpresarialCargo',
     'tutorEmpresarialNumeroDocumento', 'tutorEmpresarialTelefono', 'tutorEmpresarialCorreo',
-    'profesorMonitorNombre', 'profesorMonitorTelefono', 'profesorMonitorExtensionInstitucional',
-    'profesorMonitorCorreo',
   ],
 };
 
@@ -1293,12 +1574,13 @@ function copiarCamposDatos(registro, campos) {
   return datos;
 }
 
-/** Arma el objeto `datos` ({ estudiante, empresa, practica }) del POST. */
+/** Arma el objeto `datos` ({ sesion, estudiante, empresa, practica }) del POST. */
 function armarDatosDocumento(practica) {
   const estudiante = buscarPorId('estudiantes', practica.estudianteId) || {};
   const empresa = buscarPorId('empresas', practica.empresaId) || {};
 
   const datos = {
+    sesion: armarSesionDatos(),
     estudiante: copiarCamposDatos(estudiante, CAMPOS_DATOS.estudiante),
     empresa: copiarCamposDatos(empresa, CAMPOS_DATOS.empresa),
     practica: copiarCamposDatos(practica, CAMPOS_DATOS.practica),
@@ -1310,23 +1592,66 @@ function armarDatosDocumento(practica) {
   datos.practica.empresa = empresa.nombre || null;
   const semanas = datos.practica.duracionSemanas ?? calcularDuracionSemanas(practica.fechaInicio, practica.fechaFin);
   datos.practica.duracionSemanas = semanas;
-  datos.practica.duracionMeses = calcularDuracionMeses(semanas);
-  datos.practica.horario = formatearHorario(datos.practica.diasTrabajo, datos.practica.jornadaManana, datos.practica.jornadaTarde);
+
+  // «Número de prácticas» de la carta (FO-37): la cantidad de periodos que
+  // comprende la vinculación («Periodos de práctica» del formulario); para
+  // registros previos al campo, la de periodos registrados.
+  datos.practica.numeroPracticas = datos.practica.periodoPractica
+    ?? (Array.isArray(datos.practica.periodos) ? datos.practica.periodos.length : 0);
+
+  // FO-29: la casilla AM lleva la hora de inicio de la mañana, la PM la hora
+  // de fin de la tarde y «Sábados» la jornada completa cuando se labora ese
+  // día — el horario registrado se considera igual para todos los días.
+  datos.practica.horarioMananaInicio = datos.practica.jornadaManana?.inicio || null;
+  datos.practica.horarioTardeFin = datos.practica.jornadaTarde?.fin || null;
+  const sabadoTrabajado = (datos.practica.diasTrabajo || []).includes('Sábado');
+  const inicioJornada = datos.practica.jornadaManana?.inicio || datos.practica.jornadaTarde?.inicio || null;
+  const finJornada = datos.practica.jornadaTarde?.fin || datos.practica.jornadaManana?.fin || null;
+  datos.practica.horarioSabado = sabadoTrabajado && inicioJornada && finJornada
+    ? `${inicioJornada} a ${finJornada}`
+    : null;
   return datos;
+}
+
+/**
+ * Arma el bloque `sesion` del POST: la sesión estática del coordinador
+ * (etapa de entrega). Espejo de valores del bloque `sesion` de
+ * lib/esquema-datos.js — la fecha siempre es la del momento de la descarga.
+ * Los datos personales de la coordinadora no van aquí: el servidor los
+ * inyecta desde las variables de entorno (COORDINADOR_* en .env).
+ */
+function armarSesionDatos() {
+  const ahora = new Date();
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+    'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return {
+    facultad: SESION.facultad,
+    programa: SESION.programa,
+    snies: SESION.snies,
+    modalidad: SESION.modalidad,
+    semestresPrograma: SESION.semestresPrograma,
+    coordinadorNombre: SESION.coordinador.nombre,
+    coordinadorCargo: SESION.coordinador.cargo,
+    fechaActual: hoyISO(),
+    fechaDia: String(ahora.getDate()),
+    fechaMes: meses[ahora.getMonth()],
+    fechaAnio: String(ahora.getFullYear()),
+    maximoSenaMeses: String(MAXIMO_SENA_MESES),
+    maximoSenaAnios: String(MAXIMO_SENA_MESES / 12),
+    maximoSenaMesesContinuos: `${MAXIMO_SENA_MESES} meses continuos (${MAXIMO_SENA_MESES / 12} años)`,
+    maximoSenaAniosContinuos: `${MAXIMO_SENA_MESES / 12} años (${MAXIMO_SENA_MESES} meses continuos)`,
+  };
 }
 
 /** Descarga y guarda en el equipo el formato diligenciado, vía POST al servidor local. */
 async function descargarDocumento(codigo, datos) {
-  // La sesión (JWT) viaja en la cabecera; el servidor la exige.
-  const sesion = sesionValida() ? leerSesion() : null;
+  // El ciclo completo: solicitud -> diligenciamiento -> archivo guardado.
+  const inicio = performance.now();
   let respuesta;
   try {
     respuesta = await fetch('/api/download', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ codigo, datos }),
     });
   } catch {
@@ -1336,12 +1661,6 @@ async function descargarDocumento(codigo, datos) {
   }
 
   if (!respuesta.ok) {
-    // 401: la sesión dejó de servir (expiró o cambió el secreto). Se cierra
-    // para que la cabecera vuelva a ofrecer "Iniciar sesión".
-    if (respuesta.status === 401) {
-      cerrarSesion();
-      actualizarSesionUI();
-    }
     let detalle = `HTTP ${respuesta.status}`;
     try {
       const cuerpo = await respuesta.json();
@@ -1372,6 +1691,7 @@ async function descargarDocumento(codigo, datos) {
   enlace.click();
   enlace.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  console.log(`[tiempos] ${codigo}: ${((performance.now() - inicio) / 1000).toFixed(1)}s desde la solicitud hasta el archivo guardado.`);
 }
 
 /* ---------- Barras de progreso de la descarga ---------- */
@@ -1444,6 +1764,7 @@ async function descargarDocumentosSeleccionados() {
   descargaDocumentosEnCurso = true;
   actualizarEstadoModalDocumentos();
   iniciarProgresoDescarga(codigos.length);
+  const inicioLote = performance.now();
 
   let descargados = 0;
   const fallidos = [];
@@ -1468,6 +1789,8 @@ async function descargarDocumentosSeleccionados() {
     descargaDocumentosEnCurso = false;
     actualizarEstadoModalDocumentos();
   }
+
+  console.log(`[tiempos] lote: ${descargados} de ${codigos.length} documento(s) en ${((performance.now() - inicioLote) / 1000).toFixed(1)}s.`);
 
   if (descargados > 0) mostrarToast(`${descargados} documento(s) descargado(s) correctamente.`, 'exito');
   if (fallidos.length > 0) {
@@ -1528,13 +1851,14 @@ const IMPORTACIONES = {
       { encabezado: 'Lugar de expedición del documento', campo: 'lugarExpedicion' },
       { encabezado: 'Fecha de nacimiento', campo: 'fechaNacimiento', transformacion: 'fecha' },
       { encabezado: 'ID estudiantil', campo: 'idEstudiantil' },
-      { encabezado: 'Cohorte', campo: 'cohorte' },
-      { encabezado: 'Semestre', campo: 'semestre', transformacion: 'semestre' },
+      { encabezado: 'Cohorte', campo: 'cohorte', transformacion: 'cohorte' },
+      { encabezado: 'Dirección de residencia', campo: 'direccion' },
       { encabezado: 'Número de teléfono', campo: 'telefono' },
       { encabezado: 'Correo electrónico institucional', campo: 'correo' },
       { encabezado: 'EPS', campo: 'eps' },
       { encabezado: 'Nombre completo del contacto', campo: 'contactoEmergenciaNombre' },
       { encabezado: 'Número de teléfono del contacto', campo: 'contactoEmergenciaTelefono' },
+      { encabezado: 'Nombre del representante legal o acudiente', campo: 'representanteLegalNombre' },
     ],
   },
   empresas: {
@@ -1543,12 +1867,11 @@ const IMPORTACIONES = {
     columnas: [
       { encabezado: 'EMPRESA', campo: 'nombre' },
       { encabezado: 'NIT', campo: 'nit' },
-      { encabezado: 'SECTOR ECONÓMICO', campo: 'sectorEconomico' },
       { encabezado: 'DIRECCIÓN', campo: 'direccion' },
+      { encabezado: 'CIUDAD', campo: 'ciudad' },
       { encabezado: 'JORNADA', campo: 'jornada' },
-      { encabezado: 'NOMBRE REPRESENTANTE LEGAL', campo: 'representanteLegalNombre' },
-      { encabezado: 'TIPO DE DOCUMENTO REPRESENTANTE LEGAL', campo: 'representanteLegalTipoDocumento', transformacion: 'tipoDocumento' },
-      { encabezado: 'NÚMERO DE DOCUMENTO REPRESENTANTE LEGAL', campo: 'representanteLegalNumeroDocumento' },
+      { encabezado: 'JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaNombre' },
+      { encabezado: 'DOCUMENTO DEL JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaDocumento' },
     ],
   },
 };
@@ -1557,20 +1880,6 @@ const IMPORTACIONES = {
 const CODIGO_POR_TIPO = new Map(
   Object.entries(TIPOS_DOCUMENTO).map(([codigo, etiqueta]) => [normalizarTexto(etiqueta), codigo])
 );
-
-/** Semestre en palabras («Segundo») a número, como llega en las respuestas del formulario. */
-const NUMERO_POR_SEMESTRE = {
-  PRIMERO: 1,
-  SEGUNDO: 2,
-  TERCERO: 3,
-  CUARTO: 4,
-  QUINTO: 5,
-  SEXTO: 6,
-  SEPTIMO: 7,
-  OCTAVO: 8,
-  NOVENO: 9,
-  DECIMO: 10,
-};
 
 const NS_XLSX = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
@@ -1802,9 +2111,13 @@ function transformarValorImportado(transformacion, texto) {
       if (TIPOS_DOCUMENTO[clave]) return clave;
       return undefined;
     }
-    case 'semestre': {
-      if (/^\d{1,2}$/.test(texto)) return Number(texto);
-      return NUMERO_POR_SEMESTRE[normalizarTexto(texto)] ?? undefined;
+    case 'cohorte': {
+      // Al identificador de 6 dígitos: 202413 tal cual; «2024-1»/20241 →
+      // año + periodo + 3 (Dual); cualquier otra forma no se reconoce.
+      const digitos = String(texto).replace(/\D/g, '');
+      if (/^\d{6}$/.test(digitos)) return digitos;
+      if (/^\d{4}[12]$/.test(digitos)) return `${digitos}3`;
+      return undefined;
     }
     case 'fecha': {
       const iso = fechaImportada(texto);
@@ -2210,6 +2523,14 @@ function poblarFormulario(entidad, registro) {
     form.elements.mananaFin.value = registro.jornadaManana?.fin || '';
     form.elements.tardeInicio.value = registro.jornadaTarde?.inicio || '';
     form.elements.tardeFin.value = registro.jornadaTarde?.fin || '';
+    // Registros previos al campo «Periodos de práctica» (16-dic): la cantidad
+    // declarada no debe ocultar periodos ya registrados.
+    const registrados = Array.isArray(registro.periodos) ? registro.periodos.length : 0;
+    if (registrados > (Number(form.elements.periodoPractica.value) || 1)) {
+      form.elements.periodoPractica.value = String(Math.min(MAXIMO_PERIODOS, registrados));
+    }
+    renderizarPeriodos(registro.periodos);
+    renderizarRotaciones(registro.rotaciones);
     actualizarDuracionCalculada();
   }
 }
@@ -2253,7 +2574,13 @@ function reiniciarFormulario(entidad) {
   document.getElementById(`banner-${SINGULAR[entidad]}`).classList.add('oculto');
   document.getElementById(`cancelar-${SINGULAR[entidad]}`).classList.add('oculto');
 
-  if (entidad === 'practicas') refrescarDatalistsRelacion();
+  if (entidad === 'practicas') {
+    refrescarDatalistsRelacion();
+    // Los grupos repetibles no se vacían con form.reset(): se re-renderizan
+    // con una fila vacía inicial.
+    renderizarPeriodos();
+    renderizarRotaciones();
+  }
 }
 
 /** Cancela la edición en curso (el registro no se modifica). */
@@ -2303,7 +2630,7 @@ function solicitarEliminar(entidad, id) {
     const relacionadas = practicasAsociadas(entidad, id);
     if (relacionadas.length > 0) {
       const lista = relacionadas
-        .map((practica) => (practica.periodoAcademico ? `"${practica.periodoAcademico}" (ID ${practica.id})` : `ID ${practica.id}`))
+        .map((practica) => (practica.cursoPractica ? `"${practica.cursoPractica}" (ID ${practica.id})` : `ID ${practica.id}`))
         .join(', ');
       abrirModal({
         titulo: 'No se puede eliminar',
@@ -2363,7 +2690,14 @@ function configurarModulo(entidad) {
 }
 
 /* ------------------------------------------------------------
-   10. Sesión (JWT)
+   10. Sesión (JWT) — DORMIDA
+   ------------------------------------------------------------
+   Cambio de enfoque del 15-dic: la etapa de entrega trabaja con la sesión
+   estática del coordinador y el auth quedó dormido (login/registro siguen en
+   el repo, sin enlazar). Las funciones de esta sección no se llaman hoy;
+   se conservan para reactivar la puerta tras la entrega:
+   configurarSesion() en init(), el Bearer en descargarDocumento() y el
+   <div id="sesion-estado"> de la cabecera.
    ------------------------------------------------------------ */
 
 /** Clave de sessionStorage: { nombre, email, token, exp } — nunca la contraseña. */
@@ -2448,12 +2782,13 @@ function configurarSesion() {
    ------------------------------------------------------------ */
 
 function init() {
-  configurarSesion();
+  // Auth dormido (15-dic): sin configurarSesion() ni redirect a login.html.
   cargarDatos();
   configurarPestanas();
   configurarModal();
   configurarModalDocumentos();
   configurarCargaDatos();
+  configurarGruposPractica();
   configurarModulo('estudiantes');
   configurarModulo('empresas');
   configurarModulo('practicas');
@@ -2467,6 +2802,8 @@ function init() {
   document.getElementById('pra-empresa').addEventListener('change', () => canonicalizarInputRelacion('pra-empresa'));
 
   refrescarDatalistsRelacion();
+  renderizarPeriodos();
+  renderizarRotaciones();
   renderTabla('estudiantes');
   renderTabla('empresas');
   renderTabla('practicas');

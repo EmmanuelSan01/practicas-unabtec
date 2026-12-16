@@ -1070,6 +1070,56 @@ button {
   border-bottom-color: var(--primario);
 }
 
+/* ---------- Grupos repetibles (periodos y rotaciones de la práctica) ---------- */
+.campo-grupo.invalido {
+  border-color: var(--peligro);
+}
+
+.grupo-repetible {
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fbfdff;
+  padding: 12px 14px 14px;
+  margin-bottom: 10px;
+}
+
+.grupo-repetible-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.grupo-repetible-cabecera strong {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primario-oscuro);
+}
+
+.btn-quitar-grupo {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--tarjeta);
+  color: var(--texto-suave);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-quitar-grupo:hover {
+  border-color: var(--peligro);
+  color: var(--peligro);
+}
+
+.btn-agregar-grupo {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 /* ---------- Responsivo ---------- */
 @media (max-width: 780px) {
   .contenedor {
