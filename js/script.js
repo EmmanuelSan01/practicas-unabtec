@@ -805,16 +805,16 @@ function filaRotacionHTML(datos = {}) {
       </div>
       <div class="campos">
         <div class="campo">
+          <label>Días <span class="obligatorio">*</span></label>
+          <input type="number" data-campo="dias" value="${valor('dias')}" min="1" step="1" inputmode="numeric" placeholder="Cantidad numérica">
+          <small class="error-msg"></small>
+        </div>
+        <div class="campo">
           <label>Área de rotación (curso)</label>
           <output class="valor-calculado" data-derivado="area"></output>
         </div>
         <div class="campo">
-          <label>Días <span class="obligatorio">*</span></label>
-          <input type="number" data-campo="dias" value="${valor('dias')}" min="1" step="1" inputmode="numeric" placeholder="Cantidad de días">
-          <small class="error-msg"></small>
-        </div>
-        <div class="campo">
-          <label>Tutor / instructor</label>
+          <label>Tutor empresarial</label>
           <output class="valor-calculado" data-derivado="tutor"></output>
         </div>
         <div class="campo campo-texto">
