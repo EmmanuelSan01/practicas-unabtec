@@ -12,7 +12,6 @@
 </head>
 
 <body>
-
   <header class="cabecera-app">
     <div class="contenedor">
       <div class="cabecera-fila">
@@ -359,15 +358,16 @@
           <legend>Vinculación y contexto</legend>
           <div class="campos">
             <div class="campo">
-              <label>Estudiante <span class="obligatorio">*</span><input type="text" id="pra-estudiante"
-                  name="estudiante" list="datalist-estudiantes" maxlength="96" placeholder="Nombre del estudiante"
-                  autocomplete="off"></label>
+              <label for="pra-estudiante">Estudiante <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-estudiante" name="estudiante" list="datalist-estudiantes" maxlength="96"
+                placeholder="Nombre del estudiante" autocomplete="off">
               <small class="error-msg"></small>
             </div>
             <datalist id="datalist-estudiantes"></datalist>
             <div class="campo">
-              <label>Empresa <span class="obligatorio">*</span><input type="text" id="pra-empresa" name="empresa"
-                  list="datalist-empresas" maxlength="48" placeholder="Nombre de la empresa" autocomplete="off"></label>
+              <label for="pra-empresa">Empresa <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-empresa" name="empresa" list="datalist-empresas" maxlength="48"
+                placeholder="Nombre de la empresa" autocomplete="off">
               <small class="error-msg"></small>
             </div>
             <datalist id="datalist-empresas"></datalist>
@@ -387,7 +387,6 @@
                 <option value="Quinto">Quinto</option>
               </select>
               <small class="error-msg"></small>
-              <small class="nota-campo" id="pra-curso-derivado"></small>
             </div>
             <div class="campo">
               <label for="pra-tipoVinculacion">Tipo de vinculación <span class="obligatorio">*</span></label>
@@ -399,6 +398,22 @@
                 <option value="Contrato de prestación de servicios">Contrato de prestación de servicios</option>
                 <option value="Contrato SENA">Contrato SENA</option>
                 <option value="Otro (Acta de Inicio)">Otro (Acta de Inicio)</option>
+              </select>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-presentacionPersonal">Presentación personal del estudiante <span
+                  class="obligatorio">*</span></label>
+              <select id="pra-presentacionPersonal" name="presentacionPersonal">
+                <option value="">Seleccione…</option>
+                <option value="Presentación Institucional (Dotación Total / Parcial de la Empresa).">Presentación
+                  Institucional (Dotación Total / Parcial de la Empresa).</option>
+                <option
+                  value="Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).">
+                  Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).
+                </option>
+                <option value="Presentación Casual (Jean formal, Blusa, Polo o Camisa).">Presentación Casual (Jean
+                  formal, Blusa, Polo o Camisa).</option>
               </select>
               <small class="error-msg"></small>
             </div>
@@ -615,22 +630,6 @@
                 placeholder="Qué entregará el proyecto"></textarea>
               <small class="error-msg"></small>
             </div>
-            <div class="campo">
-              <label for="pra-presentacionPersonal">Presentación personal del estudiante <span
-                  class="obligatorio">*</span></label>
-              <select id="pra-presentacionPersonal" name="presentacionPersonal">
-                <option value="">Seleccione…</option>
-                <option value="Presentación Institucional (Dotación Total / Parcial de la Empresa).">Presentación
-                  Institucional (Dotación Total / Parcial de la Empresa).</option>
-                <option
-                  value="Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).">
-                  Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).
-                </option>
-                <option value="Presentación Casual (Jean formal, Blusa, Polo o Camisa).">Presentación Casual (Jean
-                  formal, Blusa, Polo o Camisa).</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
           </div>
         </fieldset>
 
@@ -742,7 +741,6 @@
   <noscript>
     <p class="aviso">Esta aplicación requiere JavaScript para funcionar.</p>
   </noscript>
-
 </body>
 
 </html>
