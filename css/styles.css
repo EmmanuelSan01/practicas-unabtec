@@ -250,6 +250,46 @@ select {
   cursor: pointer;
 }
 
+/* Textareas de respuesta larga (necesidad, descripción, entregables,
+   actividades y objetivo de rotación): ancho completo de fila (.campo-texto)
+   y altura autoajustada desde js/script.js. */
+textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 1px solid #c4d0de;
+  border-radius: 8px;
+  background-color: #fbfdff;
+  color: var(--texto);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+textarea:hover {
+  border-color: #9db2c9;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--primario);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px rgba(28, 78, 137, 0.16);
+}
+
+textarea::placeholder {
+  color: #9aa9ba;
+}
+
+/* Campo de texto largo: ocupa todo el ancho de la fila del formulario. */
+.campo-texto {
+  grid-column: 1 / -1;
+}
+
 /* Campo tipo casilla (booleano) */
 .campo-check {
   flex-direction: row;
@@ -278,13 +318,15 @@ select {
 
 /* Estados de error */
 .campo.invalido input,
-.campo.invalido select {
+.campo.invalido select,
+.campo.invalido textarea {
   border-color: var(--peligro);
   background-color: #fff8f8;
 }
 
 .campo.invalido input:focus,
-.campo.invalido select:focus {
+.campo.invalido select:focus,
+.campo.invalido textarea:focus {
   box-shadow: 0 0 0 3px rgba(198, 47, 47, 0.15);
 }
 
@@ -729,6 +771,7 @@ button {
     opacity: 0;
     transform: translateX(24px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);

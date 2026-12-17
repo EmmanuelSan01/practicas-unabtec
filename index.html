@@ -101,13 +101,13 @@
             <div class="campo">
               <label for="est-idEstudiantil">ID estudiantil <span class="obligatorio">*</span></label>
               <input type="text" id="est-idEstudiantil" name="idEstudiantil" minlength="9" maxlength="11"
-                placeholder="U01234567">
+                placeholder="U00123456">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
               <label for="est-cohorte">Cohorte (semestre de ingreso) <span class="obligatorio">*</span></label>
               <input type="text" id="est-cohorte" name="cohorte" minlength="6" maxlength="6" inputmode="numeric"
-                placeholder="Ej.: 202413" pattern="[0-9]{6}">
+                placeholder="Solo números" pattern="[0-9]{6}">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -182,10 +182,9 @@
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="est-representanteLegalNombre">Representante legal o acudiente <span
-                  class="obligatorio">*</span></label>
+              <label for="est-representanteLegalNombre">Representante legal o acudiente</label>
               <input type="text" id="est-representanteLegalNombre" name="representanteLegalNombre" minlength="6"
-                maxlength="96" placeholder="Firma el acta junto al estudiante">
+                maxlength="96" placeholder="Si el estudiante es menor de edad">
               <small class="error-msg"></small>
             </div>
           </div>
@@ -266,7 +265,7 @@
             <div class="campo">
               <label for="emp-direccion">Dirección <span class="obligatorio">*</span></label>
               <input type="text" id="emp-direccion" name="direccion" minlength="8" maxlength="128"
-                placeholder="Av 42 #48 - 11, Bucaramanga">
+                placeholder="Av 42 #48 - 11">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -374,7 +373,8 @@
             <datalist id="datalist-empresas"></datalist>
             <div class="campo">
               <label for="pra-periodoPractica">Periodos de práctica <span class="obligatorio">*</span></label>
-              <input type="number" id="pra-periodoPractica" name="periodoPractica" min="1" max="4" placeholder="1-4">
+              <input type="number" id="pra-periodoPractica" name="periodoPractica" min="1" max="4"
+                placeholder="Solo números">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -468,69 +468,7 @@
             </div>
           </div>
           <p class="nota-campo">Configure al menos una jornada: el horario registrado se considera igual para todos
-            los días seleccionados, sábados incluidos.</p>
-        </fieldset>
-
-        <fieldset class="campo-grupo" id="grupo-periodos">
-          <legend>Periodos de práctica de la vinculación</legend>
-          <div id="lista-periodos"></div>
-          <small class="error-msg"></small>
-          <p class="nota-campo">La cantidad declarada en «Periodos de práctica» determina las filas de esta sección
-            (máximo 4: semestres del programa − 1). No es obligatorio diligenciarlas todas, pero sí al menos una con
-            información válida. Cada periodo alimenta la tabla «Datos de la práctica» de la carta y el acta de inicio;
-            su semestre académico (identificador de 6 dígitos) se calcula del inicio de clases y su área de rotación es
-            la captura única del curso de la práctica.</p>
-        </fieldset>
-
-        <fieldset class="campo-grupo" id="grupo-rotaciones">
-          <legend>Rotación por áreas del plan de formación</legend>
-          <div id="lista-rotaciones"></div>
-          <button type="button" class="btn-secundario btn-agregar-grupo" id="agregar-rotacion">+ Añadir rotación</button>
-          <small class="error-msg"></small>
-          <p class="nota-campo">Una rotación por área de la práctica; alimenta la tabla de rotación del plan de
-            formación (hasta 8 filas). El área de cada rotación es el curso del periodo en curso (deriva del semestre
-            de la práctica): se muestra calculada, sin captura propia.</p>
-        </fieldset>
-
-        <fieldset>
-          <legend>Proyecto empresarial</legend>
-          <div class="campos">
-            <div class="campo">
-              <label for="pra-proyectoTitulo">Título del proyecto <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-proyectoTitulo" name="proyectoTitulo" minlength="3" maxlength="96"
-                placeholder="Nombre del proyecto en la empresa">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-proyectoNecesidad">Necesidad <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-proyectoNecesidad" name="proyectoNecesidad" minlength="8" maxlength="240"
-                placeholder="Necesidad que atiende el proyecto">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-proyectoDescripcion">Descripción <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-proyectoDescripcion" name="proyectoDescripcion" minlength="8" maxlength="512"
-                placeholder="Qué hará el estudiante en el proyecto">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-proyectoEntregables">Entregables <span class="obligatorio">*</span></label>
-              <input type="text" id="pra-proyectoEntregables" name="proyectoEntregables" minlength="3" maxlength="240"
-                placeholder="Qué entregará el proyecto">
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-presentacionPersonal">Presentación personal del estudiante <span
-                  class="obligatorio">*</span></label>
-              <select id="pra-presentacionPersonal" name="presentacionPersonal">
-                <option value="">Seleccione…</option>
-                <option value="Presentación Institucional (Dotación Total / Parcial de la Empresa).">Presentación Institucional (Dotación Total / Parcial de la Empresa).</option>
-                <option value="Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).">Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).</option>
-                <option value="Presentación Casual (Jean formal, Blusa, Polo o Camisa).">Presentación Casual (Jean formal, Blusa, Polo o Camisa).</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
-          </div>
+            los días seleccionados.</p>
         </fieldset>
 
         <fieldset>
@@ -559,28 +497,21 @@
               <label for="pra-pagadorArl">Pagador de la ARL <span class="obligatorio">*</span></label>
               <select id="pra-pagadorArl" name="pagadorArl">
                 <option value="">Seleccione…</option>
-                <option value="UNAB (Certificado durante los tres meses en cada fase práctica)">UNAB (Certificado durante los tres meses en cada fase práctica)</option>
-                <option value="Empresa (Durante el tiempo de vigencia del Contrato de Aprendizaje)">Empresa (Durante el tiempo de vigencia del Contrato de Aprendizaje)</option>
-                <option value="UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase práctica)">UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase práctica)</option>
+                <option value="UNAB (Certificado durante los tres meses en cada fase práctica)">UNAB (Certificado
+                  durante los tres meses en cada fase práctica)</option>
+                <option value="Empresa (Durante el tiempo de vigencia del Contrato de Aprendizaje)">Empresa (Durante el
+                  tiempo de vigencia del Contrato de Aprendizaje)</option>
+                <option
+                  value="UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase práctica)">
+                  UNAB (Posterior al vencimiento del Contrato de Aprendizaje, durante los tres meses en cada fase
+                  práctica)</option>
               </select>
               <small class="error-msg"></small>
             </div>
             <div class="campo">
-              <label for="pra-afiliadoArl">¿Afiliado a la ARL al iniciar la práctica? <span class="obligatorio">*</span></label>
-              <select id="pra-afiliadoArl" name="afiliadoArl">
-                <option value="">Seleccione…</option>
-                <option value="Sí">Sí</option>
-                <option value="No">No</option>
-              </select>
-              <small class="error-msg"></small>
-            </div>
-            <div class="campo">
-              <label for="pra-capacitacionSgsst">¿Recibió la capacitación de la UNAB sobre el SG-SST? <span class="obligatorio">*</span></label>
-              <select id="pra-capacitacionSgsst" name="capacitacionSgsst">
-                <option value="">Seleccione…</option>
-                <option value="Sí">Sí</option>
-                <option value="No">No</option>
-              </select>
+              <label for="pra-fechaCertificacionSgsst">Expedición de la certificación SG-SST <span
+                  class="obligatorio">*</span></label>
+              <input type="date" id="pra-fechaCertificacionSgsst" name="fechaCertificacionSgsst">
               <small class="error-msg"></small>
             </div>
             <div class="campo">
@@ -630,6 +561,74 @@
               <label for="pra-tutorEmpresarialCorreo">Correo electrónico <span class="obligatorio">*</span></label>
               <input type="email" id="pra-tutorEmpresarialCorreo" name="tutorEmpresarialCorreo" minlength="8"
                 maxlength="48" placeholder="tutor@empresa.com">
+              <small class="error-msg"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="campo-grupo" id="grupo-periodos">
+          <legend>Periodos de práctica de la vinculación</legend>
+          <div id="lista-periodos"></div>
+          <small class="error-msg"></small>
+          <p class="nota-campo">La cantidad declarada en «Periodos de práctica» determina las filas de esta sección. No
+            es obligatorio diligenciarlas todas, pero sí al menos una con
+            información válida. Cada periodo alimenta la tabla «Datos de la práctica» de la carta y el acta de inicio;
+            su semestre académico se calcula del inicio de clases y su área de rotación es
+            la captura única del curso de la práctica.</p>
+        </fieldset>
+
+        <fieldset class="campo-grupo" id="grupo-rotaciones">
+          <legend>Rotación por áreas del plan de formación</legend>
+          <div id="lista-rotaciones"></div>
+          <button type="button" class="btn-secundario btn-agregar-grupo" id="agregar-rotacion">+ Añadir
+            rotación</button>
+          <small class="error-msg"></small>
+          <p class="nota-campo">Una rotación por área de la práctica; alimenta la tabla de rotación del plan de
+            formación. El área de cada rotación es el curso del periodo en curso y el tutor, el tutor empresarial
+            de la práctica (captura única en su sección): ambos se muestran calculados, sin captura propia.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Proyecto empresarial</legend>
+          <div class="campos">
+            <div class="campo campo-texto">
+              <label for="pra-proyectoTitulo">Título del proyecto <span class="obligatorio">*</span></label>
+              <input type="text" id="pra-proyectoTitulo" name="proyectoTitulo" minlength="3" maxlength="96"
+                placeholder="Nombre del proyecto en la empresa">
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo campo-texto">
+              <label for="pra-proyectoNecesidad">Necesidad <span class="obligatorio">*</span></label>
+              <textarea id="pra-proyectoNecesidad" name="proyectoNecesidad" rows="2" minlength="8" maxlength="240"
+                placeholder="Necesidad que atiende el proyecto"></textarea>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo campo-texto">
+              <label for="pra-proyectoDescripcion">Descripción <span class="obligatorio">*</span></label>
+              <textarea id="pra-proyectoDescripcion" name="proyectoDescripcion" rows="3" minlength="8" maxlength="512"
+                placeholder="Qué hará el estudiante en el proyecto"></textarea>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo campo-texto">
+              <label for="pra-proyectoEntregables">Entregables <span class="obligatorio">*</span></label>
+              <textarea id="pra-proyectoEntregables" name="proyectoEntregables" rows="2" minlength="3" maxlength="240"
+                placeholder="Qué entregará el proyecto"></textarea>
+              <small class="error-msg"></small>
+            </div>
+            <div class="campo">
+              <label for="pra-presentacionPersonal">Presentación personal del estudiante <span
+                  class="obligatorio">*</span></label>
+              <select id="pra-presentacionPersonal" name="presentacionPersonal">
+                <option value="">Seleccione…</option>
+                <option value="Presentación Institucional (Dotación Total / Parcial de la Empresa).">Presentación
+                  Institucional (Dotación Total / Parcial de la Empresa).</option>
+                <option
+                  value="Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).">
+                  Presentación Formal (Pantalón de tela o dril / Camisa manga larga-corta o Blusa estructurada).
+                </option>
+                <option value="Presentación Casual (Jean formal, Blusa, Polo o Camisa).">Presentación Casual (Jean
+                  formal, Blusa, Polo o Camisa).</option>
+              </select>
               <small class="error-msg"></small>
             </div>
           </div>

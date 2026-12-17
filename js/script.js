@@ -446,7 +446,7 @@ const REGLAS = {
     eps: { requerido: true, tipo: 'texto', maxLen: 60 },
     contactoEmergenciaNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
     contactoEmergenciaTelefono: { requerido: true, tipo: 'telefono' },
-    representanteLegalNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
+    representanteLegalNombre: { tipo: 'texto', minLen: 6, maxLen: 96 },
   },
   empresas: {
     nombre: { requerido: true, tipo: 'texto', minLen: 2, maxLen: 48 },
@@ -477,8 +477,7 @@ const REGLAS = {
     presentacionPersonal: { requerido: true },
     arl: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 60 },
     pagadorArl: { requerido: true },
-    afiliadoArl: { requerido: true },
-    capacitacionSgsst: { requerido: true },
+    fechaCertificacionSgsst: { requerido: true, tipo: 'fecha' },
     nivelRiesgo: { requerido: true },
     tutorEmpresarialNombre: { requerido: true, tipo: 'texto', minLen: 6, maxLen: 96 },
     tutorEmpresarialCargo: { requerido: true, tipo: 'texto', minLen: 3, maxLen: 64 },
@@ -631,6 +630,15 @@ function validacionesAdicionales(entidad, valores, errores) {
     if (valores.fechaNacimiento && valores.fechaNacimiento > hoyISO()) {
       errores.fechaNacimiento = 'La fecha de nacimiento no puede ser posterior al día de hoy.';
     }
+    // El representante legal firma el acta de inicio solo si el estudiante es
+    // menor de edad (labels.md, FO-23): para mayores es opcional y no viaja
+    // en el POST — el acta deja su sección tal cual.
+    if (!valores.representanteLegalNombre) {
+      const edad = calcularEdad(valores.fechaNacimiento);
+      if (edad !== null && edad < 18) {
+        errores.representanteLegalNombre = 'El estudiante es menor de edad: indique su representante legal o acudiente.';
+      }
+    }
   }
 
   if (entidad === 'empresas') {
@@ -722,8 +730,10 @@ function validacionesAdicionales(entidad, valores, errores) {
     if (leidosPeriodos.error) errores.periodos = leidosPeriodos.error;
     valores.periodos = leidosPeriodos.periodos;
 
-    // Rotación por áreas del plan de formación (grupo repetible del formulario).
-    const leidasRotaciones = leerRotaciones(valores.cursoPractica);
+    // Rotación por áreas del plan de formación (grupo repetible del
+    // formulario): el área y el tutor derivan (curso del periodo en curso y
+    // tutor empresarial de la práctica), sin captura propia por fila.
+    const leidasRotaciones = leerRotaciones(valores.cursoPractica, valores.tutorEmpresarialNombre);
     if (leidasRotaciones.error) errores.rotaciones = leidasRotaciones.error;
     valores.rotaciones = leidasRotaciones.rotaciones;
   }
@@ -750,7 +760,7 @@ function filaPeriodoHTML(datos = {}) {
         <div class="campo">
           <label>Semestre académico</label>
           <output class="valor-calculado" data-derivado="semestre"></output>
-          <small class="nota-campo">Calculado del inicio de clases (regla de 6 dígitos: año + periodo + Dual).</small>
+          <small class="nota-campo">Calculado del inicio de clases.</small>
         </div>
         <div class="campo">
           <label>Inicio de clases (fase aula) <span class="obligatorio">*</span></label>
@@ -784,7 +794,7 @@ function filaPeriodoHTML(datos = {}) {
     </div>`;
 }
 
-/** Fila de una rotación del plan de formación: área + actividades, días, tutor y objetivo. */
+/** Fila de una rotación del plan de formación: área y tutor derivados (displays), actividades, días y objetivo capturados. */
 function filaRotacionHTML(datos = {}) {
   const valor = (campo) => esc(datos[campo] || '');
   return `
@@ -797,26 +807,24 @@ function filaRotacionHTML(datos = {}) {
         <div class="campo">
           <label>Área de rotación (curso)</label>
           <output class="valor-calculado" data-derivado="area"></output>
-          <small class="nota-campo">El curso del periodo en curso (deriva del semestre de la práctica).</small>
-        </div>
-        <div class="campo">
-          <label>Actividades y tareas de apoyo <span class="obligatorio">*</span></label>
-          <input type="text" data-campo="actividades" value="${valor('actividades')}" maxlength="240" placeholder="Qué hará el estudiante en el área">
-          <small class="error-msg"></small>
         </div>
         <div class="campo">
           <label>Días <span class="obligatorio">*</span></label>
-          <input type="text" data-campo="dias" value="${valor('dias')}" maxlength="48" placeholder="Ej.: martes a jueves">
+          <input type="number" data-campo="dias" value="${valor('dias')}" min="1" step="1" inputmode="numeric" placeholder="Cantidad de días">
           <small class="error-msg"></small>
         </div>
         <div class="campo">
-          <label>Tutor / instructor <span class="obligatorio">*</span></label>
-          <input type="text" data-campo="tutor" value="${valor('tutor')}" maxlength="96" placeholder="Quien acompaña en el área">
+          <label>Tutor / instructor</label>
+          <output class="valor-calculado" data-derivado="tutor"></output>
+        </div>
+        <div class="campo campo-texto">
+          <label>Actividades y tareas de apoyo <span class="obligatorio">*</span></label>
+          <textarea data-campo="actividades" rows="2" maxlength="240" placeholder="Qué hará el estudiante en el área">${valor('actividades')}</textarea>
           <small class="error-msg"></small>
         </div>
-        <div class="campo">
+        <div class="campo campo-texto">
           <label>Objetivo de aprendizaje <span class="obligatorio">*</span></label>
-          <input type="text" data-campo="objetivo" value="${valor('objetivo')}" maxlength="240" placeholder="Qué debe aprender el estudiante">
+          <textarea data-campo="objetivo" rows="2" maxlength="240" placeholder="Qué debe aprender el estudiante">${valor('objetivo')}</textarea>
           <small class="error-msg"></small>
         </div>
       </div>
@@ -855,8 +863,9 @@ function limpiarErrorGrupo(idContenedor) {
 
 /** Pinta los valores que ya no se capturan porque derivan de otros campos:
  *  el curso del periodo en curso (del semestre), el semestre académico de cada
- *  fila de periodos (de su inicio de clases) y el área de cada rotación (la del
- *  periodo homólogo). Se invoca al agregar filas y en vivo desde los listeners. */
+ *  fila de periodos (de su inicio de clases), el área de cada rotación (el
+ *  curso del periodo en curso) y su tutor (el tutor empresarial de la
+ *  práctica). Se invoca al agregar filas y en vivo desde los listeners. */
 function actualizarDisplaysCalculados() {
   const curso = cursoDeSemestre(document.getElementById('pra-semestre')?.value || '');
   const cursoElemento = document.getElementById('pra-curso-derivado');
@@ -869,9 +878,12 @@ function actualizarDisplaysCalculados() {
       salida.textContent = identificadorSemestre(inicio) || '—';
     }
   });
+  const tutor = document.getElementById('pra-tutorEmpresarialNombre')?.value.trim() || '';
   document.querySelectorAll('#lista-rotaciones .grupo-repetible').forEach((fila) => {
     const salida = fila.querySelector('[data-derivado="area"]');
     if (salida) salida.textContent = curso || '—';
+    const salidaTutor = fila.querySelector('[data-derivado="tutor"]');
+    if (salidaTutor) salidaTutor.textContent = tutor || '—';
   });
 }
 
@@ -934,7 +946,11 @@ function leerPeriodos() {
 /** Lee y valida las rotaciones del plan de formación: { rotaciones } o
  *  { rotaciones, error }. El área de cada rotación no se captura: es el curso
  *  del periodo en curso (el plan de formación describe la práctica actual). */
-function leerRotaciones(areaEnCurso) {
+/** Lee y valida las rotaciones del plan de formación: { rotaciones } o
+ *  { rotaciones, error }. Ni el área ni el tutor se capturan por fila: el
+ *  área es el curso del periodo en curso (el plan de formación describe la
+ *  práctica actual) y el tutor es el tutor empresarial de la práctica. */
+function leerRotaciones(areaEnCurso, tutorEmpresarial) {
   const rotaciones = [];
   for (const fila of document.querySelectorAll('#lista-rotaciones .grupo-repetible')) {
     const datos = leerCamposFila(fila);
@@ -949,13 +965,23 @@ function leerRotaciones(areaEnCurso) {
   if (!areaEnCurso) {
     return { rotaciones, error: 'El área de las rotaciones deriva del semestre de la práctica: selecciónelo primero.' };
   }
+  if (!tutorEmpresarial) {
+    return { rotaciones, error: 'El tutor de las rotaciones es el tutor empresarial de la práctica: defínalo primero.' };
+  }
   for (let i = 0; i < rotaciones.length; i += 1) {
     const rotacion = rotaciones[i];
     const numero = i + 1;
     rotacion.area = areaEnCurso;
-    if (!rotacion.actividades || !rotacion.dias || !rotacion.tutor || !rotacion.objetivo) {
-      return { rotaciones, error: `Rotación ${numero}: complete actividades, días, tutor y objetivo de aprendizaje.` };
+    rotacion.tutor = tutorEmpresarial;
+    if (!rotacion.actividades || !rotacion.dias || !rotacion.objetivo) {
+      return { rotaciones, error: `Rotación ${numero}: complete actividades, días y objetivo de aprendizaje.` };
     }
+    // «Días» es la CANTIDAD de días que dura la rotación (la tabla de rotación
+    // de FO-29 la recibe como número): entero mayor o igual a 1.
+    if (!/^\d+$/.test(String(rotacion.dias)) || Number(rotacion.dias) < 1) {
+      return { rotaciones, error: `Rotación ${numero}: los días son una cantidad numérica (cuántos días dura la rotación).` };
+    }
+    rotacion.dias = Number(rotacion.dias);
   }
   return { rotaciones };
 }
@@ -1001,9 +1027,10 @@ function configurarGruposPractica() {
   document.getElementById('pra-periodoPractica').addEventListener('input', sincronizarFilasPeriodos);
 
   // Valores derivados en vivo: el curso del periodo en curso (del semestre),
-  // el semestre académico de cada fila (de sus fechas) y el área de cada
-  // rotación (del periodo homólogo).
+  // el semestre académico de cada fila (de sus fechas), y el área y el tutor
+  // de cada rotación (curso del periodo en curso y tutor empresarial).
   document.getElementById('pra-semestre').addEventListener('change', actualizarDisplaysCalculados);
+  document.getElementById('pra-tutorEmpresarialNombre').addEventListener('input', actualizarDisplaysCalculados);
   document.getElementById('lista-periodos').addEventListener('input', actualizarDisplaysCalculados);
   document.getElementById('lista-periodos').addEventListener('change', actualizarDisplaysCalculados);
 
@@ -1381,8 +1408,7 @@ const DETALLES = {
       campos: [
         ['arl', 'ARL'],
         ['pagadorArl', 'Pagador de la ARL'],
-        ['afiliadoArl', '¿Afiliado a la ARL al iniciar la práctica?'],
-        ['capacitacionSgsst', '¿Recibió la capacitación UNAB sobre el SG-SST?'],
+        ['fechaCertificacionSgsst', 'Fecha de expedición de la certificación SG-SST'],
         ['nivelRiesgo', 'Nivel de riesgo'],
       ],
     },
@@ -1607,7 +1633,7 @@ const CAMPOS_DATOS = {
     'diasTrabajo', 'jornadaManana', 'jornadaTarde',
     'proyectoTitulo', 'proyectoNecesidad', 'proyectoDescripcion', 'proyectoEntregables',
     'presentacionPersonal', 'duracionSemanas', 'periodos', 'rotaciones', 'arl',
-    'pagadorArl', 'afiliadoArl', 'capacitacionSgsst', 'nivelRiesgo', 'tutorEmpresarialNombre', 'tutorEmpresarialCargo',
+    'pagadorArl', 'fechaCertificacionSgsst', 'nivelRiesgo', 'tutorEmpresarialNombre', 'tutorEmpresarialCargo',
     'tutorEmpresarialNumeroDocumento', 'tutorEmpresarialTelefono', 'tutorEmpresarialCorreo',
   ],
 };
@@ -1635,6 +1661,9 @@ function armarDatosDocumento(practica) {
 
   // Campos del contrato que no viven en localStorage: se derivan al armar.
   datos.estudiante.edad = calcularEdad(estudiante.fechaNacimiento);
+  // El representante legal firma el acta solo si el estudiante es menor de
+  // edad: para mayores se omite del POST y el acta no toca su sección.
+  if ((datos.estudiante.edad ?? 0) >= 18) delete datos.estudiante.representanteLegalNombre;
   datos.practica.estudiante = estudiante.nombre || null;
   datos.practica.empresa = empresa.nombre || null;
   const semanas = datos.practica.duracionSemanas ?? calcularDuracionSemanas(practica.fechaInicio, practica.fechaFin);
@@ -1645,6 +1674,15 @@ function armarDatosDocumento(practica) {
   // registros previos al campo, la de periodos registrados.
   datos.practica.numeroPracticas = datos.practica.periodoPractica
     ?? (Array.isArray(datos.practica.periodos) ? datos.practica.periodos.length : 0);
+
+  // Verificaciones institucionales de FO-22 (tabla «ASPECTOS A VERIFICAR POR
+  // PARTE DE LA UNIVERSIDAD»): la casilla «SÍ» de la fila de afiliación a la
+  // ARL y de la fila de capacitación SG-SST se marca SIEMPRE — no se capturan
+  // en el formulario. La fila de afiliación lleva además las fechas de la
+  // práctica y el nivel de riesgo (ranuras propias del mapa); la de
+  // capacitación, la fecha de expedición de su certificación (capturada).
+  datos.practica.afiliadoArl = 'Sí';
+  datos.practica.capacitacionSgsst = 'Sí';
 
   // FO-29: la casilla AM lleva la hora de inicio de la mañana, la PM la hora
   // de fin de la tarde y «Sábados» la jornada completa cuando se labora ese
@@ -2285,6 +2323,13 @@ function validarValoresImportados(entidad, valores) {
   // La misma regla de contexto del formulario: la fecha de nacimiento no puede ser futura.
   if (entidad === 'estudiantes' && valores.fechaNacimiento && valores.fechaNacimiento > hoyISO()) {
     errores.fechaNacimiento = 'La fecha de nacimiento no puede ser posterior al día de hoy.';
+  }
+  // Y el representante legal solo obliga para menores de edad.
+  if (entidad === 'estudiantes' && !valores.representanteLegalNombre) {
+    const edad = calcularEdad(valores.fechaNacimiento);
+    if (edad !== null && edad < 18) {
+      errores.representanteLegalNombre = 'Menor de edad: falta el representante legal o acudiente.';
+    }
   }
   return errores;
 }

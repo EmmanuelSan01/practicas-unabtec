@@ -49,11 +49,11 @@ Derivados que se calculan al armar los datos del documento:
 | «Nombre del Jefe de Gestión Humana» + «Cédula» (FO-23) | Campos de la **empresa**: jefeGestionHumanaNombre / jefeGestionHumanaDocumento | Cargo interno de la organización; firma el acta de inicio. |
 | «Nombres y apellidos del responsable UNAB / docente de práctica» (FO-22, FO-29, FO-30) | **Sesión estática** (la coordinadora) | El docente de práctica del programa Dual es la coordinadora. |
 | «Nombre del curso de práctica» (FO-29) + «Área de Rotación» (FO-24) + «Área de la empresa donde realizará la práctica» (FO-22) + «Área Práctica» (FO-30) | Un solo campo: **cursoPractica** (derivado del semestre de la práctica — malla Dual 1:1: I ↔ Segundo, II ↔ Tercero, III ↔ Cuarto, IV ↔ Quinto; sin captura propia) | En este programa cada curso ES el área de rotación: las listas desplegables de área de FO-24/FO-29 apuntan a los mismos literales; la captura única del curso es el área de rotación de cada fila de periodos. |
-| «Nombre del representante legal del estudiante» (FO-23, firmas) | Campo del **estudiante**: representanteLegalNombre | Es el acudiente/representante del estudiante que firma el acta, no el representante legal de la empresa (dato que ningún documento actual solicita). |
+| «Nombre del representante legal del estudiante» (FO-23, firmas) | Campo del **estudiante**: representanteLegalNombre | Es el acudiente/representante del estudiante que firma el acta, no el representante legal de la empresa (dato que ningún documento actual solicita). Obligatorio solo si el estudiante es MENOR de edad: para mayores no viaja en el POST y el acta deja su ranura tal cual (17-dic). |
 | «Semestre», «Semestre o periodo» (FO-22/FO-24/FO-30) | Campo de la práctica: **semestre** (select Segundo–Quinto) | El ORDINAL del semestre en que ocurre la práctica (16-dic) — la CAPTURA ÚNICA del semestre: el identificador de 6 dígitos de cada fila de periodos deriva de su propio inicio de clases (regla 5.1) y ya no se digita. |
 | Horario de la jornada de práctica (FO-29) | De las jornadas de la práctica: **AM** = hora de inicio de la mañana, **PM** = hora de fin de la tarde, **Sábados** = la misma jornada del resto de la semana, solo si se trabaja ese día | El horario registrado se considera igual para todos los días (sin jornada especial de sábado, 16-dic). |
 | «¿Quién asume el pago de la ARL?» (FO-22) | **pagadorArl** (select con las tres alternativas literales del formato) | La transformación «alternativa» conserva en el documento únicamente la opción elegida y vacía las demás (16-dic). |
-| «¿El estudiante se encuentra afiliado a la ARL…?» / «¿El estudiante recibió la capacitación… sobre el SG-SST?» (FO-22) | Campos de la práctica: **afiliadoArl** / **capacitacionSgsst** (Sí/No) | La rejilla SÍ/NO del formato se diligencia con «x_arriba», comparando el rótulo de la columna (16-dic). |
+| «¿El estudiante se encuentra afiliado a la ARL…?» / «¿El estudiante recibió la capacitación… sobre el SG-SST?» (FO-22) | Constantes derivadas de la práctica: **afiliadoArl** / **capacitacionSgsst** = «Sí», sin captura en el formulario (17-dic) | La rejilla SÍ/NO del formato se diligencia con «x_arriba» comparando el rótulo de la columna: la casilla «SÍ» de esas dos filas se marca SIEMPRE; la fila de afiliación lleva además las fechas de la práctica y el nivel de riesgo en ranuras propias, y la de capacitación, la fecha de expedición de su certificación (**fechaCertificacionSgsst**, la casilla junto a «Fecha:»). |
 | Tablas «Datos de la práctica» (FO-37, FO-23) | Grupo repetible **periodos[]** de la práctica | Una fila por periodo de práctica de la vinculación (regla 5.2). |
 | Tabla de rotación (FO-29) | Grupo repetible **rotaciones[]** de la práctica | Una fila por área con actividades/días/tutor/objetivo (máximo 8 filas del formato). |
 | «Número de semanas» (FO-37) | **duracionSemanas** (derivada de las fechas) | Igual que antes. |
@@ -108,14 +108,13 @@ Derivados que se calculan al armar los datos del documento:
 | Días de trabajo | checklist | Sustenta el horario de la práctica |
 | Jornada de la mañana / tarde | time ×2 | FO-29 (AM/PM; el horario se considera igual para todos los días) |
 | Título del proyecto | text | FO-30 |
-| Necesidad del proyecto | text | FO-29 |
-| Descripción del proyecto | text | FO-29 |
-| Entregables del proyecto | text | FO-29 |
+| Necesidad del proyecto | textarea autoajustable | FO-29 |
+| Descripción del proyecto | textarea autoajustable | FO-29 |
+| Entregables del proyecto | textarea autoajustable | FO-29 |
 | Presentación personal | select (3 literales de FO-29) | FO-29 |
 | ARL (aseguradora) | text | FO-22 |
 | Pagador de la ARL | select (las tres alternativas literales de FO-22) | FO-22 |
-| ¿Afiliado a la ARL al iniciar la práctica? | select (Sí/No) | FO-22 (rejilla SÍ/NO) |
-| ¿Recibió la capacitación de la UNAB sobre el SG-SST? | select (Sí/No) | FO-22 (rejilla SÍ/NO) |
+| Fecha de expedición de la certificación SG-SST | date | FO-22 (casilla junto a «Fecha:» de la fila de capacitación) |
 | Nivel de riesgo | select (I–V) | FO-22 |
 | Nombre del tutor empresarial | text | FO-20, FO-22, FO-29, FO-30 |
 | Cargo del tutor empresarial | text | FO-20, FO-22, FO-29, FO-30 |
@@ -127,9 +126,9 @@ Derivados que se calculan al armar los datos del documento:
 
 Grupo **periodos[]** (uno por periodo de práctica de la vinculación): inicio y fin de clases (fase aula), inicio y fin de fase práctica, área de rotación (curso de ese periodo — la captura única del curso); el semestre académico (identificador de 6 dígitos) deriva del inicio de clases de la propia fila y no se digita.
 
-Grupo **rotaciones[]** (una por área del plan de formación): actividades y tareas de apoyo, días, tutor/instructor, objetivo de aprendizaje; el área es el curso del periodo en curso (deriva del semestre, sin captura propia).
+Grupo **rotaciones[]** (una por área del plan de formación): actividades y tareas de apoyo (textarea autoajustable), días (cantidad numérica entera ≥ 1), objetivo de aprendizaje (textarea autoajustable); el área es el curso del periodo en curso (deriva del semestre) y el tutor, el tutor empresarial de la práctica (captura única en su fieldset) — ambos derivados, sin captura propia por fila.
 
-Derivados de la práctica (no se capturan): **duracionSemanas**, **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), **edad** del estudiante, y el bloque **sesion** completo.
+Derivados de la práctica (no se capturan): **duracionSemanas**, **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), las constantes de verificación **afiliadoArl**/**capacitacionSgsst** = «Sí» (la casilla «SÍ» de sus filas de FO-22 se marca siempre, 17-dic), **edad** del estudiante, y el bloque **sesion** completo.
 
 ## 5. Reglas de los datos
 
@@ -161,4 +160,4 @@ Una única clave en `localStorage` (`gestionPracticasFETT`) con la estructura:
 
 ## 7. Importaciones
 
-`IMPORTACIONES` exige ahora: para estudiantes, las columnas «Dirección de residencia» y «Nombre del representante legal o acudiente» (y ya no «Semestre»); para empresas, «CIUDAD», «JEFE DE GESTIÓN HUMANA» y «DOCUMENTO DEL JEFE DE GESTIÓN HUMANA» (sin «SECTOR ECONÓMICO» ni representante legal). La cohorte importada se normaliza al identificador de 6 dígitos («2024-1» o «20241» → 202413; 202413 pasa igual). Las plantillas de origen deben actualizarse con esas columnas.
+`IMPORTACIONES` exige ahora: para estudiantes, las columnas «Dirección de residencia» y «Nombre del representante legal o acudiente» (y ya no «Semestre»); para empresas, «CIUDAD», «JEFE DE GESTIÓN HUMANA» y «DOCUMENTO DEL JEFE DE GESTIÓN HUMANA» (sin «SECTOR ECONÓMICO» ni representante legal). La cohorte importada se normaliza al identificador de 6 dígitos («2024-1» o «20241» → 202413; 202413 pasa igual). Las plantillas de origen deben actualizarse con esas columnas. El VALOR del representante legal solo obliga en las filas de menores de edad (17-dic): la columna sigue siendo exigida, pero los adultos pueden importarla vacía.

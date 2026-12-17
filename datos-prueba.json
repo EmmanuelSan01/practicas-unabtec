@@ -109,13 +109,14 @@
         {
           "area": "Práctica empresarial II: Programación Web",
           "actividades": "Desarrollo de módulos del sistema de inventarios",
-          "dias": "martes a jueves",
+          "dias": 3,
           "tutor": "Tutor Empresarial De Prueba",
           "objetivo": "Aplicar desarrollo web en un entorno real"
         }
       ],
       "afiliadoArl": "Sí",
-      "capacitacionSgsst": "Sí"
+      "capacitacionSgsst": "Sí",
+      "fechaCertificacionSgsst": "2026-11-20"
     }
   }
 }
