@@ -1928,22 +1928,20 @@ function configurarModalDocumentos() {
 const IMPORTACIONES = {
   estudiantes: {
     titulo: 'Cargar estudiantes',
-    descripcion: 'Respuestas del formulario «Datos del Estudiante» (exportación de Google Forms en .xlsx o .csv).',
+    descripcion: 'Respuestas del formulario «Datos del Estudiante - Prácticas Académicas» (exportación de Google Forms en .xlsx o .csv).',
     columnas: [
       { encabezado: 'Nombre completo', campo: 'nombre' },
       { encabezado: 'Tipo de documento', campo: 'tipoDocumento', transformacion: 'tipoDocumento' },
-      { encabezado: 'Número de documento', campo: 'numeroDocumento' },
+      { encabezado: 'Número de documento', campo: 'numeroDocumento', transformacion: 'digitos' },
       { encabezado: 'Lugar de expedición del documento', campo: 'lugarExpedicion' },
       { encabezado: 'Fecha de nacimiento', campo: 'fechaNacimiento', transformacion: 'fecha' },
       { encabezado: 'ID estudiantil', campo: 'idEstudiantil' },
       { encabezado: 'Cohorte', campo: 'cohorte', transformacion: 'cohorte' },
-      { encabezado: 'Dirección de residencia', campo: 'direccion' },
-      { encabezado: 'Número de teléfono', campo: 'telefono' },
+      { encabezado: 'Número de teléfono', campo: 'telefono', transformacion: 'digitos' },
       { encabezado: 'Correo electrónico institucional', campo: 'correo' },
       { encabezado: 'EPS', campo: 'eps' },
       { encabezado: 'Nombre completo del contacto', campo: 'contactoEmergenciaNombre' },
-      { encabezado: 'Número de teléfono del contacto', campo: 'contactoEmergenciaTelefono' },
-      { encabezado: 'Nombre del representante legal o acudiente', campo: 'representanteLegalNombre' },
+      { encabezado: 'Número de teléfono del contacto', campo: 'contactoEmergenciaTelefono', transformacion: 'digitos' },
     ],
   },
   empresas: {
@@ -1955,8 +1953,8 @@ const IMPORTACIONES = {
       { encabezado: 'DIRECCIÓN', campo: 'direccion' },
       { encabezado: 'CIUDAD', campo: 'ciudad' },
       { encabezado: 'JORNADA', campo: 'jornada' },
-      { encabezado: 'JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaNombre' },
-      { encabezado: 'DOCUMENTO DEL JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaDocumento' },
+      { encabezado: 'NOMBRE JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaNombre' },
+      { encabezado: 'NÚMERO DE DOCUMENTO JEFE DE GESTIÓN HUMANA', campo: 'jefeGestionHumanaDocumento' },
     ],
   },
 };
@@ -2198,11 +2196,24 @@ function transformarValorImportado(transformacion, texto) {
     }
     case 'cohorte': {
       // Al identificador de 6 dígitos: 202413 tal cual; «2024-1»/20241 →
-      // año + periodo + 3 (Dual); cualquier otra forma no se reconoce.
+      // año + periodo (1 = primero, 6 = segundo) + 3 (Dual); cualquier otra
+      // forma no se reconoce.
       const digitos = String(texto).replace(/\D/g, '');
       if (/^\d{6}$/.test(digitos)) return digitos;
-      if (/^\d{4}[12]$/.test(digitos)) return `${digitos}3`;
+      if (/^\d{4}[16]$/.test(digitos)) return `${digitos}3`;
       return undefined;
+    }
+    case 'digitos': {
+      // Los exports numéricos de Google llegan en notación científica
+      // («1.098812746E9»): se convierten a su entero; las formas con
+      // separadores («1.098.812.746») quedan en sus dígitos solos.
+      const crudo = String(texto).trim();
+      if (/^\d+(\.\d+)?(e[+-]?\d+)?$/i.test(crudo)) {
+        const entero = String(Math.round(Number(crudo)));
+        return /^\d+$/.test(entero) ? entero : undefined;
+      }
+      const soloDigitos = crudo.replace(/\D/g, '');
+      return soloDigitos || undefined;
     }
     case 'fecha': {
       const iso = fechaImportada(texto);
@@ -2255,16 +2266,19 @@ function filaAValores(entidad, fila, indices) {
 }
 
 /** Valida los valores de una fila con las mismas REGLAS del formulario.
- *  Ojo: las filas importadas no pasan por validacionesAdicionales — la
- *  plantilla «info TDS» solo trae el nombre del representante legal y el
- *  requisito de tipo + número aplica al diligenciamiento manual. */
-function validarValoresImportados(entidad, valores) {
+ *  `columnasPresentes` (opcional) son los campos con columna en la plantilla:
+ *  un campo requerido SIN columna no se exige — no es un dato vacío.
+ *  Las reglas de contexto que sí aplican, con la misma lógica del formulario:
+ *  la fecha de nacimiento no puede ser futura,
+ *  el representante legal obliga solo a menores de edad. */
+function validarValoresImportados(entidad, valores, columnasPresentes) {
   const errores = {};
 
   for (const [campo, reglas] of Object.entries(REGLAS[entidad])) {
     const valor = valores[campo] ?? null;
 
     if (reglas.requerido && (valor === null || valor === '')) {
+      if (columnasPresentes && !columnasPresentes.has(campo)) continue;
       errores[campo] = 'Este campo es obligatorio.';
       continue;
     }
@@ -2395,12 +2409,13 @@ async function importarDesdeArchivo(entidad, archivo) {
     if (!fila.some((celda) => String(celda).trim() !== '')) continue;
 
     const { valores, problemas } = filaAValores(entidad, fila, indices);
+
     // Campos del registro sin columna en el archivo: quedan en null, como en el formulario.
     Object.keys(REGLAS[entidad]).forEach((campo) => {
       if (valores[campo] === undefined) valores[campo] = null;
     });
 
-    const errores = validarValoresImportados(entidad, valores);
+    const errores = validarValoresImportados(entidad, valores, indices);
     const detalle = [...problemas, ...Object.values(errores)];
     if (detalle.length > 0) {
       fallidas.push(`fila ${i + 1}: ${detalle[0]}`);
