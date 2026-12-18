@@ -57,6 +57,7 @@ Derivados que se calculan al armar los datos del documento:
 | Tablas «Datos de la práctica» (FO-37, FO-23) | Grupo repetible **periodos[]** de la práctica | Una fila por periodo de práctica de la vinculación (regla 5.2). |
 | Tabla de rotación (FO-29) | Grupo repetible **rotaciones[]** de la práctica | Una fila por área con actividades/días/tutor/objetivo (máximo 8 filas del formato). |
 | «Número de semanas» (FO-37) | **duracionSemanas** (derivada de las fechas) | Igual que antes. |
+| «Días de práctica» (FO-29) | **duracionDias** (derivado = suma de `rotaciones[].dias`; `null` sin rotaciones) | El formato pide días, no semanas (nota impresa del plan de formación). |
 | «Número de prácticas» (FO-37) | Derivado: **numeroPracticas** = la cantidad declarada en «Periodos de práctica» | La carta nombra los periodos que comprende la vinculación. |
 
 ## 4. Inventario final de campos
@@ -128,7 +129,7 @@ Grupo **periodos[]** (uno por periodo de práctica de la vinculación): inicio y
 
 Grupo **rotaciones[]** (una por área del plan de formación): actividades y tareas de apoyo (textarea autoajustable), días (cantidad numérica entera ≥ 1), objetivo de aprendizaje (textarea autoajustable); el área es el curso del periodo en curso (deriva del semestre) y el tutor, el tutor empresarial de la práctica (captura única en su fieldset) — ambos derivados, sin captura propia por fila.
 
-Derivados de la práctica (no se capturan): **duracionSemanas**, **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), las constantes de verificación **afiliadoArl**/**capacitacionSgsst** = «Sí» (la casilla «SÍ» de sus filas de FO-22 se marca siempre, 17-dic), **edad** del estudiante, y el bloque **sesion** completo.
+Derivados de la práctica (no se capturan): **duracionSemanas**, **duracionDias** (= suma de los días de las rotaciones; `null` si no hay rotaciones), **numeroPracticas** (= la cantidad declarada en «Periodos de práctica»), **horarioMananaInicio** (casilla AM), **horarioTardeFin** (casilla PM), **horarioSabado** (= la jornada general, cuando se trabaja ese día), las constantes de verificación **afiliadoArl**/**capacitacionSgsst** = «Sí» (la casilla «SÍ» de sus filas de FO-22 se marca siempre, 17-dic), **edad** del estudiante, y el bloque **sesion** completo.
 
 ## 5. Reglas de los datos
 

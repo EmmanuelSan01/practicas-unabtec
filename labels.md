@@ -258,6 +258,7 @@
 | Días | Escribir texto en la casilla correspondiente |
 | Tutor/Instructor | Escribir texto en la casilla correspondiente |
 | Objetivo de aprendizaje | Escribir texto en la casilla correspondiente |
+| Días de práctica (total) | Escribir la suma de los días de las rotaciones (campo derivado `duracionDias`) en la casilla junto a «Días de práctica:» |
 
 ### GDO02-02-FO-30 - Evaluación del Proyecto Empresarial 
 

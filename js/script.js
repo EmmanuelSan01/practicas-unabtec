@@ -1632,7 +1632,7 @@ const CAMPOS_DATOS = {
     'semestre', 'periodoPractica', 'cursoPractica', 'tipoVinculacion', 'fechaInicio', 'fechaFin',
     'diasTrabajo', 'jornadaManana', 'jornadaTarde',
     'proyectoTitulo', 'proyectoNecesidad', 'proyectoDescripcion', 'proyectoEntregables',
-    'presentacionPersonal', 'duracionSemanas', 'periodos', 'rotaciones', 'arl',
+    'presentacionPersonal', 'duracionSemanas', 'duracionDias', 'periodos', 'rotaciones', 'arl',
     'pagadorArl', 'fechaCertificacionSgsst', 'nivelRiesgo', 'tutorEmpresarialNombre', 'tutorEmpresarialCargo',
     'tutorEmpresarialNumeroDocumento', 'tutorEmpresarialTelefono', 'tutorEmpresarialCorreo',
   ],
@@ -1668,6 +1668,15 @@ function armarDatosDocumento(practica) {
   datos.practica.empresa = empresa.nombre || null;
   const semanas = datos.practica.duracionSemanas ?? calcularDuracionSemanas(practica.fechaInicio, practica.fechaFin);
   datos.practica.duracionSemanas = semanas;
+
+  // «Días de práctica» (FO-29): suma de los días de las rotaciones del plan
+  // de formación; sin rotaciones queda null y la celda se deja en blanco.
+  const rotaciones = Array.isArray(datos.practica.rotaciones) ? datos.practica.rotaciones : [];
+  const diasRotacion = rotaciones.reduce((suma, rotacion) => {
+    const dias = Number(rotacion?.dias);
+    return Number.isInteger(dias) && dias > 0 ? suma + dias : suma;
+  }, 0);
+  datos.practica.duracionDias = diasRotacion > 0 ? diasRotacion : null;
 
   // «Número de prácticas» de la carta (FO-37): la cantidad de periodos que
   // comprende la vinculación («Periodos de práctica» del formulario); para
