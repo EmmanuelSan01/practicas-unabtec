@@ -1629,7 +1629,7 @@ const CAMPOS_DATOS = {
     'jefeGestionHumanaNombre', 'jefeGestionHumanaDocumento',
   ],
   practica: [
-    'semestre', 'periodoPractica', 'cursoPractica', 'tipoVinculacion', 'fechaInicio', 'fechaFin',
+    'semestre', 'periodoAcademico', 'periodoPractica', 'cursoPractica', 'tipoVinculacion', 'fechaInicio', 'fechaFin',
     'diasTrabajo', 'jornadaManana', 'jornadaTarde',
     'proyectoTitulo', 'proyectoNecesidad', 'proyectoDescripcion', 'proyectoEntregables',
     'presentacionPersonal', 'duracionSemanas', 'duracionDias', 'periodos', 'rotaciones', 'arl',
@@ -1677,6 +1677,11 @@ function armarDatosDocumento(practica) {
     return Number.isInteger(dias) && dias > 0 ? suma + dias : suma;
   }, 0);
   datos.practica.duracionDias = diasRotacion > 0 ? diasRotacion : null;
+
+  // «Periodo de Práctica» / «Período de práctica» (FO-29/FO-24): identificador
+  // académico de 6 dígitos en que se cursa la práctica, derivado de la fecha
+  // de inicio (no la cantidad de periodos, que es periodoPractica).
+  datos.practica.periodoAcademico = identificadorSemestre(datos.practica.fechaInicio);
 
   // «Número de prácticas» de la carta (FO-37): la cantidad de periodos que
   // comprende la vinculación («Periodos de práctica» del formulario); para
