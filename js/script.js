@@ -135,6 +135,27 @@ function identificadorSemestre(fechaISO) {
   return `${fecha.getFullYear()}${periodo}3`;
 }
 
+/** Semestre ORDINAL de una fila de periodos («Segundo»–«Quinto», el valor de
+ *  la columna «Semestre de la práctica» de las tablas de FO-37/FO-23 — no el
+ *  identificador de 6 dígitos). La captura única es el select «Semestre de la
+ *  práctica» del encabezado y describe el periodo EN CURSO: el periodo cuya
+ *  ventana de fechas contiene la fecha de inicio de la práctica lleva ese
+ *  semestre y los demás se ordenan por la distancia en semestres académicos
+ *  entre su inicio de clases y esa fecha (malla Dual: un periodo por
+ *  semestre). Null si no se puede ubicar o se sale del programa: la celda
+ *  del documento queda en blanco con aviso. */
+function semestreDePeriodo(semestrePractica, inicioClases, fechaInicioPractica) {
+  const base = SEMESTRES_PRACTICA.indexOf(semestrePractica);
+  const ancla = identificadorSemestre(fechaInicioPractica);
+  const propio = identificadorSemestre(inicioClases);
+  if (base < 0 || !ancla || !propio) return null;
+  // Posición del semestre académico en la línea de tiempo (año × 2 + periodo).
+  const indiceSemestre = (identificador) =>
+    Number(identificador.slice(0, 4)) * 2 + (identificador[4] === '1' ? 0 : 1);
+  const ordinal = base + indiceSemestre(propio) - indiceSemestre(ancla);
+  return ordinal >= 0 && ordinal < SEMESTRES_PRACTICA.length ? SEMESTRES_PRACTICA[ordinal] : null;
+}
+
 /** Estado global de la aplicación (en memoria, espejo de localStorage). */
 const data = {
   estudiantes: [],
@@ -725,8 +746,10 @@ function validacionesAdicionales(entidad, valores, errores) {
     // (malla Dual 1:1: I ↔ Segundo, II ↔ Tercero, III ↔ Cuarto, IV ↔ Quinto).
     valores.cursoPractica = cursoDeSemestre(valores.semestre);
 
-    // Periodos de práctica de la vinculación (grupo repetible del formulario).
-    const leidosPeriodos = leerPeriodos();
+    // Periodos de práctica de la vinculación (grupo repetible del formulario):
+    // el semestre ordinal de cada fila deriva del semestre capturado y de la
+    // fecha de inicio de la práctica (el periodo en curso).
+    const leidosPeriodos = leerPeriodos(valores.semestre, valores.fechaInicio);
     if (leidosPeriodos.error) errores.periodos = leidosPeriodos.error;
     valores.periodos = leidosPeriodos.periodos;
 
@@ -758,9 +781,9 @@ function filaPeriodoHTML(datos = {}) {
       </div>
       <div class="campos">
         <div class="campo">
-          <label>Semestre académico</label>
+          <label>Semestre</label>
           <output class="valor-calculado" data-derivado="semestre"></output>
-          <small class="nota-campo">Calculado del inicio de clases.</small>
+          <small class="nota-campo">Del semestre de la práctica y el inicio de clases de la fila.</small>
         </div>
         <div class="campo">
           <label>Inicio de clases (fase aula) <span class="obligatorio">*</span></label>
@@ -862,21 +885,23 @@ function limpiarErrorGrupo(idContenedor) {
 }
 
 /** Pinta los valores que ya no se capturan porque derivan de otros campos:
- *  el curso del periodo en curso (del semestre), el semestre académico de cada
- *  fila de periodos (de su inicio de clases), el área de cada rotación (el
- *  curso del periodo en curso) y su tutor (el tutor empresarial de la
- *  práctica). Se invoca al agregar filas y en vivo desde los listeners. */
+ *  el curso del periodo en curso (del semestre), el semestre ordinal de cada
+ *  fila de periodos (del semestre de la práctica y del inicio de clases de la
+ *  propia fila), el área de cada rotación (el curso del periodo en curso) y
+ *  su tutor (el tutor empresarial de la práctica). Se invoca al agregar filas
+ *  y en vivo desde los listeners. */
 function actualizarDisplaysCalculados() {
-  const curso = cursoDeSemestre(document.getElementById('pra-semestre')?.value || '');
+  const semestre = document.getElementById('pra-semestre')?.value || '';
+  const fechaInicio = document.getElementById('pra-fechaInicio')?.value || '';
+  const curso = cursoDeSemestre(semestre);
   const cursoElemento = document.getElementById('pra-curso-derivado');
   if (cursoElemento) cursoElemento.textContent = curso ? `Curso de la práctica: ${curso}` : '';
 
   document.querySelectorAll('#lista-periodos .grupo-repetible').forEach((fila) => {
     const salida = fila.querySelector('[data-derivado="semestre"]');
-    if (salida) {
-      const inicio = fila.querySelector('[data-campo="inicioClases"]')?.value || '';
-      salida.textContent = identificadorSemestre(inicio) || '—';
-    }
+    if (!salida) return;
+    const inicio = fila.querySelector('[data-campo="inicioClases"]')?.value || '';
+    salida.textContent = semestreDePeriodo(semestre, inicio, fechaInicio) || '—';
   });
   const tutor = document.getElementById('pra-tutorEmpresarialNombre')?.value.trim() || '';
   document.querySelectorAll('#lista-rotaciones .grupo-repetible').forEach((fila) => {
@@ -905,8 +930,10 @@ function agregarFilaRotacion(datos = {}) {
   actualizarDisplaysCalculados();
 }
 
-/** Lee y valida los periodos de la vinculación: { periodos } o { periodos, error }. */
-function leerPeriodos() {
+/** Lee y valida los periodos de la vinculación: { periodos } o { periodos, error }.
+ *  Recibe el semestre capturado y la fecha de inicio de la práctica para
+ *  derivar el semestre ordinal de cada fila (ver semestreDePeriodo). */
+function leerPeriodos(semestrePractica, fechaInicioPractica) {
   const periodos = [];
   for (const fila of document.querySelectorAll('#lista-periodos .grupo-repetible')) {
     const datos = leerCamposFila(fila);
@@ -921,9 +948,11 @@ function leerPeriodos() {
   for (let i = 0; i < periodos.length; i += 1) {
     const periodo = periodos[i];
     const numero = i + 1;
-    // El semestre académico (identificador de 6 dígitos) no se captura: deriva
-    // del inicio de clases de la propia fila (año + periodo académico + Dual).
-    periodo.semestre = identificadorSemestre(periodo.inicioClases);
+    // El semestre de cada fila (ordinal «Segundo»–«Quinto» de las tablas
+    // «Datos de la práctica» de FO-37/FO-23) no se captura: el periodo en
+    // curso lleva el «Semestre de la práctica» del encabezado y los demás
+    // se ordenan por su propio inicio de clases.
+    periodo.semestre = semestreDePeriodo(semestrePractica, periodo.inicioClases, fechaInicioPractica);
     if (!periodo.inicioClases || !periodo.finClases) {
       return { periodos, error: `Periodo ${numero}: complete las fechas de la fase aula.` };
     }
@@ -1027,9 +1056,11 @@ function configurarGruposPractica() {
   document.getElementById('pra-periodoPractica').addEventListener('input', sincronizarFilasPeriodos);
 
   // Valores derivados en vivo: el curso del periodo en curso (del semestre),
-  // el semestre académico de cada fila (de sus fechas), y el área y el tutor
-  // de cada rotación (curso del periodo en curso y tutor empresarial).
+  // el semestre ordinal de cada fila (del semestre de la práctica, de la
+  // fecha de inicio y del inicio de clases de la propia fila), y el área y el
+  // tutor de cada rotación (curso del periodo en curso y tutor empresarial).
   document.getElementById('pra-semestre').addEventListener('change', actualizarDisplaysCalculados);
+  document.getElementById('pra-fechaInicio').addEventListener('change', actualizarDisplaysCalculados);
   document.getElementById('pra-tutorEmpresarialNombre').addEventListener('input', actualizarDisplaysCalculados);
   document.getElementById('lista-periodos').addEventListener('input', actualizarDisplaysCalculados);
   document.getElementById('lista-periodos').addEventListener('change', actualizarDisplaysCalculados);
@@ -1682,6 +1713,22 @@ function armarDatosDocumento(practica) {
   // académico de 6 dígitos en que se cursa la práctica, derivado de la fecha
   // de inicio (no la cantidad de periodos, que es periodoPractica).
   datos.practica.periodoAcademico = identificadorSemestre(datos.practica.fechaInicio);
+
+  // «Semestre de la práctica» de las filas de las tablas «Datos de la
+  // práctica» (FO-37/FO-23): ordinal del semestre de cada periodo (el en
+  // curso lleva el semestre capturado; los demás se ordenan por su inicio de
+  // clases). Se re-deriva aquí para pisar los identificadores de 6 dígitos
+  // que persisten los registros previos al cambio.
+  const periodos = Array.isArray(datos.practica.periodos) ? datos.practica.periodos : [];
+  periodos.forEach((periodo) => {
+    if (periodo && typeof periodo === 'object') {
+      periodo.semestre = semestreDePeriodo(
+        datos.practica.semestre,
+        periodo.inicioClases,
+        datos.practica.fechaInicio
+      );
+    }
+  });
 
   // «Número de prácticas» de la carta (FO-37): la cantidad de periodos que
   // comprende la vinculación («Periodos de práctica» del formulario); para
