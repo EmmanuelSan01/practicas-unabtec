@@ -1611,7 +1611,7 @@ function renderizarListaDocumentos() {
       <input type="checkbox" class="documento-check" data-codigo="${documento.codigo}">
       <span class="documento-icono">${iconoExtension(documento.extension)}</span>
       <span class="documento-info">
-        <span class="documento-codigo">${documento.codigo} · .${documento.extension}</span>
+        <span class="documento-codigo">${documento.codigo}.${documento.extension}</span>
         <span class="documento-nombre">${esc(documento.nombre)}</span>
       </span>
     </label>`).join('');
