@@ -7,7 +7,8 @@
 
 Prototype for the **Facultad de Estudios Técnicos y Tecnológicos** at Universidad Autónoma de Bucaramanga (UNAB). It records and manages **students, companies, and academic practices**, and generates the **official institutional documents** (`.docx` and `.xlsx`) required by the academic practices process.
 
-> **Status:** work in progress (WIP) prototype.
+> [!IMPORTANT]
+> This is a work in progress (WIP) prototype.
 
 ## Overview
 
@@ -268,7 +269,8 @@ pnpm dev
 
 Open <http://localhost:3000>.
 
-> **Note:** You can open `index.html` directly in a browser (`file://`) to use the interface without a server. Document generation and downloads require the server (`pnpm dev`).
+> [!NOTE]
+> You can open `index.html` directly in a browser (`file://`) to use the interface without a server. Document generation and downloads require the server (`pnpm dev`).
 
 **Local artifacts** (all ignored by git):
 
