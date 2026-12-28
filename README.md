@@ -19,7 +19,7 @@ The system is split into two independent parts that meet at a single endpoint, `
 ### Highlights
 
 - **Zero-build SPA** with CRUD modules for students, companies, and practices, repeatable practice periods (up to 4) and rotation areas (up to 8), bulk import from `.xlsx`/`.csv`, and a document-generation modal.
-- **Local-only persistence**: records live in the browser's `localStorage` under `gestionPracticasUNAB Tec`; there is no database.
+- **Local-only persistence**: records live in the browser's `localStorage` under `gestionPracticasFETT`; there is no database.
 - **Static coordinator session** (delivery stage): program and coordinator data travel with every document request without login forms. The full account flow (scrypt + JWT HS256) remains in the codebase but is **dormant**.
 - **Official document generation**: templates come from SuiteVE; AI produces the field map; the writing engine fills the document deterministically. The AI never sees student data — only field names and descriptions.
 - **Caching**: SuiteVE lookup/session data and template/map versions are cached locally (or in `/tmp` on Vercel), so AI mapping runs only once per template version.
@@ -131,6 +131,101 @@ The UI is defined in `index.html` and styled with CSS custom properties in `css/
 - Success returns the generated binary file with `Content-Disposition`.
 - Errors return JSON `{ "error": "…" }` with an appropriate status (`400` for invalid requests, `415` for unsupported template formats, `502` for upstream or mapping failures).
 - `GET /api/download?codigo=…` returns the blank template.
+
+## Object-Oriented Programming
+
+OOP is applied selectively where it provides clear boundaries and extensibility: encapsulated state with serialized side effects in the SuiteVE integration, and a template-method class hierarchy with polymorphism for document formats. Stateless helpers remain plain functions.
+
+### Encapsulation in `lib/suiteve.js`
+
+The module defines two classes that hide their internal state and expose only controlled behavior through methods:
+
+- **`CacheDiaria`** (daily cache): its file path and write queue are private class fields (`#ruta`, `#cola`), and its load/save/update logic lives in private methods (`#cargar`, `#guardar`, `#actualizar`). The only public surface is `entradaVigente()` and `registrar()`, so external code cannot bypass the serialized read-merge-write flow and corrupt the cache file. A single `CACHE_DIARIA` instance is shared per process so concurrent requests serialize their updates.
+- **`ClienteSuiteVE`** (SuiteVE client): the token access URL, search URL, and cache reference are private fields (`#urlAccesoToken`, `#urlSearch`, `#cache`), and the login, search, HTML decoding, and download steps are private methods (`#iniciarSesion`, `#buscarDocumento`, `#decodificarHtml`, `#descargarArchivo`). Everything is exposed through the public `obtenerPlantilla()` method (plus the static `desdeEntorno()` factory that validates environment variables at request time).
+- The module-level exported `obtenerPlantilla()` wraps object construction (`ClienteSuiteVE.desdeEntorno()`), so callers never need to know the class exists or instantiate it themselves.
+
+### Abstraction, Inheritance, and Polymorphism in `lib/motor.js`
+
+- **Abstraction**: the base class `Diligenciador` defines the common algorithm — `diligenciar()` resolves map entries against the data in the private `#prepararEscrituras()` method and then delegates the format-specific part to `escribir()`. The base implementation of `escribir()` is intentionally incomplete and throws if called directly (JavaScript has no abstract methods, so this acts as the template-method pattern). Callers only need to know `diligenciar()`, not how each format is written.
+- **Inheritance**: `DiligenciadorDocx` and `DiligenciadorXlsx` both extend `Diligenciador`, inheriting `diligenciar()` and the shared path-resolution/transformation logic while providing their own concrete `escribir()` implementation for `.docx` and `.xlsx`.
+- **Polymorphism**: the factory function `diligenciadorPara(extension)` returns an instance of either subclass based on the file extension (or throws a `415` error). The exported `diligenciar()` entry point always invokes `.diligenciar()` on the returned object without knowing which concrete class it received — each object responds to the same message with behavior specific to its format.
+
+```mermaid
+classDiagram
+    class Diligenciador {
+        <<abstract>>
+        -prepararEscrituras(mapa, datos)
+        +diligenciar(bufferPlantilla, mapa, datos)
+        +escribir(bufferPlantilla, escrituras)*
+    }
+    class DiligenciadorDocx {
+        +escribir(buffer, escrituras)
+    }
+    class DiligenciadorXlsx {
+        +escribir(buffer, escrituras)
+    }
+    Diligenciador <|-- DiligenciadorDocx
+    Diligenciador <|-- DiligenciadorXlsx
+```
+
+### Data Model Relationships
+
+The `datos` object processed by the engine (contract defined in `lib/esquema-datos.js`) is organized into four groups: `sesion` (static coordinator/program data), `estudiante`, `empresa`, and `practica`. `practica` references the student and company by name and contains the nested `periodos` and `rotaciones` lists.
+
+```mermaid
+erDiagram
+    "ESTUDIANTE" ||--o{ "PRACTICA" : "realiza"
+    "EMPRESA" ||--o{ "PRACTICA" : "recibe"
+    "PRACTICA" ||--o{ "PERIODO" : "contiene"
+    "PRACTICA" ||--o{ "ROTACION" : "contiene"
+    "SESION" ||--o{ "PRACTICA" : "contextualiza (coordinador/programa)"
+
+    "ESTUDIANTE" {
+        string nombre
+        string tipoDocumento
+        string numeroDocumento
+        string idEstudiantil
+        string cohorte
+        string correo
+    }
+    "EMPRESA" {
+        string nombre
+        string nit
+        string direccion
+        string jefeGestionHumanaNombre
+    }
+    "PRACTICA" {
+        string estudiante "nombre de texto"
+        string empresa "nombre de texto"
+        string semestre
+        string tipoVinculacion
+        date fechaInicio
+        date fechaFin
+        string nivelRiesgo
+        string tutorEmpresarialNombre
+    }
+    "PERIODO" {
+        string semestre
+        date inicioClases
+        date finClases
+        string areaRotacion
+    }
+    "ROTACION" {
+        string area
+        string actividades
+        int dias
+        string tutor
+        string objetivo
+    }
+    "SESION" {
+        string facultad
+        string programa
+        string coordinadorNombre
+        date fechaActual
+    }
+```
+
+In browser storage, practices reference students and companies by `estudianteId`/`empresaId`; when the document payload is assembled, `practica.estudiante` and `practica.empresa` are plain text names (denormalized text references, not row IDs). This `datos` shape flows into the engine through the single public entry point `diligenciar(bufferPlantilla, extension, mapa, datos)`, which ties the `Diligenciador` hierarchy to the concrete data model above.
 
 ## Getting Started
 
