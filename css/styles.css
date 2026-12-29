@@ -921,12 +921,26 @@ button {
   color: var(--texto);
 }
 
-/* ---------- Botón de carga en cabeceras de tabla ---------- */
+/* ---------- Botones de carga y eliminación en cabeceras de tabla ---------- */
 .btn-tabla {
   margin-left: auto;
   padding: 7px 14px;
   border-radius: 7px;
   font-size: 13px;
+}
+
+/* Los botones de la cabecera viajan juntos a la derecha: el margen automático
+   lo lleva el contenedor y no cada botón (con dos, se separarían). */
+.tabla-acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.tabla-acciones .btn-tabla {
+  margin-left: 0;
 }
 
 /* ---------- Modal de carga de datos ---------- */

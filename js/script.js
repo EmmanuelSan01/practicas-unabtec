@@ -1308,6 +1308,7 @@ function filaPractica(r) {
 function renderTabla(entidad) {
   const tbody = document.getElementById(`tbody-${entidad}`);
   document.getElementById(`badge-${entidad}`).textContent = String(data[entidad].length);
+  document.getElementById(`eliminar-todos-${SINGULAR[entidad]}`).disabled = data[entidad].length === 0;
 
   if (!data[entidad].length) {
     tbody.innerHTML = `
@@ -2828,6 +2829,68 @@ function solicitarEliminar(entidad, id) {
   });
 }
 
+/** Etiquetas para la eliminación masiva desde la cabecera de cada tabla. */
+const ETIQUETAS_MASIVAS = {
+  estudiantes: { titulo: 'todos los estudiantes', uno: 'estudiante', varios: 'estudiantes' },
+  empresas: { titulo: 'todas las empresas', uno: 'empresa', varios: 'empresas' },
+  practicas: { titulo: 'todas las prácticas', uno: 'práctica', varios: 'prácticas' },
+};
+
+/** Solicita la eliminación de todos los registros de la entidad (con
+ *  confirmación). En estudiantes y empresas se conservan los que tienen
+ *  prácticas asociadas (misma regla que la eliminación individual) y se
+ *  informa cuántos quedan. */
+function solicitarEliminarTodos(entidad) {
+  const registros = data[entidad];
+  if (!registros.length) return;
+
+  const conservados = entidad === 'practicas'
+    ? []
+    : registros.filter((registro) => practicasAsociadas(entidad, registro.id).length > 0);
+  const eliminables = registros.filter((registro) => !conservados.includes(registro));
+  const etiquetas = ETIQUETAS_MASIVAS[entidad];
+  const cantidad = (n) => `${n} ${n === 1 ? etiquetas.uno : etiquetas.varios}`;
+
+  if (!eliminables.length) {
+    abrirModal({
+      titulo: 'No se puede eliminar',
+      mensaje:
+        `No se puede eliminar ${registros.length === 1 ? 'el registro' : 'los registros'}: ` +
+        `${cantidad(registros.length)} ${registros.length === 1 ? 'tiene' : 'tienen'} prácticas académicas asociadas. ` +
+        'Elimine o edite primero dichas prácticas.',
+      textoConfirmar: 'Entendido',
+      conCancelar: false,
+      esError: true,
+    });
+    return;
+  }
+
+  const conConservados = conservados.length
+    ? ` ${conservados.length} ${conservados.length === 1 ? 'quedará' : 'quedarán'} sin eliminar porque ` +
+      `${conservados.length === 1 ? 'tiene' : 'tienen'} prácticas académicas asociadas.`
+    : '';
+  abrirModal({
+    titulo: `Eliminar ${etiquetas.titulo}`,
+    mensaje:
+      `Se ${eliminables.length === 1 ? 'eliminará' : 'eliminarán'} ${cantidad(eliminables.length)}.${conConservados} ` +
+      'Esta acción no se puede deshacer.',
+    textoConfirmar: 'Sí, eliminar todo',
+    alConfirmar: () => {
+      const idsEliminados = new Set(eliminables.map((registro) => Number(registro.id)));
+      data[entidad] = registros.filter((registro) => !idsEliminados.has(Number(registro.id)));
+      guardarDatos();
+      if (edicion[entidad] !== null && !buscarPorId(entidad, edicion[entidad])) reiniciarFormulario(entidad);
+      renderTabla(entidad);
+      refrescarDatalistsRelacion();
+      mostrarToast(
+        `Se ${eliminables.length === 1 ? 'eliminó' : 'eliminaron'} ${cantidad(eliminables.length)}.` +
+          (conservados.length ? ` Se conservaron ${conservados.length} con prácticas asociadas.` : ''),
+        'exito'
+      );
+    },
+  });
+}
+
 /** Cableado de eventos de un módulo completo (formulario + tabla). */
 function configurarModulo(entidad) {
   const singular = SINGULAR[entidad];
@@ -2837,6 +2900,7 @@ function configurarModulo(entidad) {
 
   document.getElementById(`limpiar-${singular}`).addEventListener('click', () => cancelarEdicion(entidad, true));
   document.getElementById(`cancelar-${singular}`).addEventListener('click', () => cancelarEdicion(entidad, false));
+  document.getElementById(`eliminar-todos-${singular}`).addEventListener('click', () => solicitarEliminarTodos(entidad));
 
   configurarLimpiezaDeErrores(entidad);
 
