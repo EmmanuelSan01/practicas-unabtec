@@ -67,7 +67,7 @@ const NIVELES_RIESGO = {
  * Sesión estática del coordinador (etapa de entrega, 15-dic): datos del
  * programa y de la coordinadora disponibles sin login. Es el espejo de valores
  * del bloque `sesion` de lib/esquema-datos.js — cambia aquí y en el esquema.
- * Los datos personales de la coordinadora (cédula, móvil, teléfono
+ * Los datos personales de la coordinadora (nombre, cédula, móvil, teléfono
  * institucional y correo) NO viven aquí: viajan por variables de entorno del
  * servidor (COORDINADOR_* en .env, ignorado por git) y `api/download.js` los
  * inyecta en el bloque `sesion` de cada solicitud — el repo no los expone.
@@ -82,7 +82,6 @@ const SESION = {
   modalidad: 'Dual',
   semestresPrograma: 5,
   coordinador: {
-    nombre: 'Juliana Ramírez Arenas',
     cargo: 'Coordinadora Tecnología de Desarrollo de Software',
   },
 };
@@ -1764,8 +1763,9 @@ function armarDatosDocumento(practica) {
  * Arma el bloque `sesion` del POST: la sesión estática del coordinador
  * (etapa de entrega). Espejo de valores del bloque `sesion` de
  * lib/esquema-datos.js — la fecha siempre es la del momento de la descarga.
- * Los datos personales de la coordinadora no van aquí: el servidor los
- * inyecta desde las variables de entorno (COORDINADOR_* en .env).
+ * Los datos personales de la coordinadora (nombre, cédula, móvil, teléfono
+ * institucional y correo) no van aquí: el servidor los inyecta desde las
+ * variables de entorno (COORDINADOR_* en .env).
  */
 function armarSesionDatos() {
   const ahora = new Date();
@@ -1777,7 +1777,6 @@ function armarSesionDatos() {
     snies: SESION.snies,
     modalidad: SESION.modalidad,
     semestresPrograma: SESION.semestresPrograma,
-    coordinadorNombre: SESION.coordinador.nombre,
     coordinadorCargo: SESION.coordinador.cargo,
     fechaActual: hoyISO(),
     fechaDia: String(ahora.getDate()),

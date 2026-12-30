@@ -20,7 +20,7 @@ Campos identificados en los siete documentos institucionales registrados en `lab
 
 ## 2. Datos de la sesión estática
 
-Etapa de entrega (15-dic): la aplicación trabaja con una única sesión previamente iniciada del coordinador, con datos estáticos que no se solicitan en los formularios (bloque `sesion` de `lib/esquema-datos.js`; los datos del programa y el nombre/cargo de la coordinadora en `SESION` de `js/script.js`):
+Etapa de entrega (15-dic): la aplicación trabaja con una única sesión previamente iniciada del coordinador, con datos estáticos que no se solicitan en los formularios (bloque `sesion` de `lib/esquema-datos.js`; los datos del programa y el cargo de la coordinadora en `SESION` de `js/script.js`; el nombre y los datos personales de la coordinadora desde variables de entorno del servidor, ver filas siguientes):
 
 | Dato | Valor |
 | --- | --- |
@@ -29,7 +29,7 @@ Etapa de entrega (15-dic): la aplicación trabaja con una única sesión previam
 | Número SNIES | 117232 |
 | Modalidad | Dual |
 | Semestres del programa | 5 |
-| Coordinadora | Juliana Ramírez Arenas |
+| Nombre de la coordinadora | Variable de entorno del servidor (`COORDINADOR_NOMBRE` en `.env`, ignorado por git; `api/download.js` la inyecta en el bloque `sesion` de cada POST) |
 | Cargo de la coordinadora | Coordinadora Tecnología de Desarrollo de Software |
 | Cédula, móvil, teléfono institucional y correo de la coordinadora | Variables de entorno del servidor (`COORDINADOR_*` en `.env`, ignorado por git; `api/download.js` los inyecta en el bloque `sesion` de cada POST, 16-dic) |
 | Cursos de práctica del programa | Práctica empresarial I: Programación Básica Orientada a Objetos · II: Programación Web · III: Desarrollo de Software Aplicando IA · IV: Desarrollo de Software para la Transformación Digital |

@@ -21,7 +21,7 @@ The system is split into two independent parts that meet at a single endpoint, `
 
 - **Zero-build SPA** with CRUD modules for students, companies, and practices, repeatable practice periods (up to 4) and rotation areas (up to 8), bulk import from `.xlsx`/`.csv`, and a document-generation modal.
 - **Local-only persistence**: records live in the browser's `localStorage` under `gestionPracticasFETT`; there is no database.
-- **Static coordinator session** (delivery stage): program and coordinator data travel with every document request without login forms. The full account flow (scrypt + JWT HS256) remains in the codebase but is **dormant**.
+- **Static coordinator session** (delivery stage): program data and coordinator role travel with every document request without login forms; coordinator personal data (including name) is injected server-side from `COORDINADOR_*` environment variables. The full account flow (scrypt + JWT HS256) remains in the codebase but is **dormant**.
 - **Official document generation**: templates come from SuiteVE; AI produces the field map; the writing engine fills the document deterministically. The AI never sees student data — only field names and descriptions.
 - **Caching**: SuiteVE lookup/session data and template/map versions are cached locally (or in `/tmp` on Vercel), so AI mapping runs only once per template version.
 - **Observability**: the server logs per-phase timing (`plantilla`, `estructura`, `mapa`, `motor`, `total`) and the browser logs end-to-end timing per document and per batch.
@@ -149,7 +149,7 @@ The module defines two classes that hide their internal state and expose only co
 
 - **Abstraction**: the base class `Diligenciador` defines the common algorithm — `diligenciar()` resolves map entries against the data in the private `#prepararEscrituras()` method and then delegates the format-specific part to `escribir()`. The base implementation of `escribir()` is intentionally incomplete and throws if called directly (JavaScript has no abstract methods, so this acts as the template-method pattern). Callers only need to know `diligenciar()`, not how each format is written.
 - **Inheritance**: `DiligenciadorDocx` and `DiligenciadorXlsx` both extend `Diligenciador`, inheriting `diligenciar()` and the shared path-resolution/transformation logic while providing their own concrete `escribir()` implementation for `.docx` and `.xlsx`.
-- **Polymorphism**: the factory function `diligenciadorPara(extension)` returns an instance of either subclass based on the file extension (or throws a `415` error). The exported `diligenciar()` entry point always invokes `.diligenciar()` on the returned object without knowing which concrete class it received — each object responds to the same message with behavior specific to its format. The class hierarchy is diagrammed in [`informe_tecnico.md`](informe_tecnico.md) §2.3.
+- **Polymorphism**: the factory function `diligenciadorPara(extension)` returns an instance of either subclass based on the file extension (or throws a `415` error). The exported `diligenciar()` entry point always invokes `.diligenciar()` on the returned object without knowing which concrete class it received — each object responds to the same message with behavior specific to its format. The class hierarchy is diagrammed in [`informe_tecnico.md`](informe_tecnico.md) §2.4.
 
 ### Data Model Relationships
 
@@ -184,7 +184,7 @@ Create a `.env` file in the repository root (ignored by git; `.env.example` is t
 | `MAPEO_THINKING` | `0` disables thinking for any template; default uses the endpoint's setting (diagnostic escape hatch) | No |
 | `MAPEO_RESPONSE_FORMAT` | `json_object` (default), `json_schema`, or `ninguno` | No |
 | `MAPEO_AUDITORIA` | `0` disables post-map field-by-field auditing (default: enabled) | No |
-| `COORDINADOR_DOCUMENTO`, `COORDINADOR_MOVIL`, `COORDINADOR_TELEFONO_INSTITUCIONAL`, `COORDINADOR_CORREO` | Coordinator personal data injected server-side into the `sesion` block; not exposed in the static frontend | Yes |
+| `COORDINADOR_NOMBRE`, `COORDINADOR_DOCUMENTO`, `COORDINADOR_MOVIL`, `COORDINADOR_TELEFONO_INSTITUCIONAL`, `COORDINADOR_CORREO` | Coordinator personal data (name, ID, mobile, institutional phone, email) injected server-side into the `sesion` block; not exposed in the static frontend | Yes |
 | `AUTH_SECRET` | JWT signing secret — only for the dormant auth flow | No |
 | `USUARIO_SEMILLA` | `email:password` seed for the first account on a cold Vercel start (dormant auth) | No |
 

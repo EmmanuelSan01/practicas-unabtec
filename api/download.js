@@ -150,6 +150,7 @@ export async function POST(request) {
   // frontend estático — el bloque `sesion` del POST llega sin ellos y se
   // completan aquí, en el servidor, antes del diligenciamiento.
   const ENV_SESION = {
+    coordinadorNombre: 'COORDINADOR_NOMBRE',
     coordinadorDocumento: 'COORDINADOR_DOCUMENTO',
     coordinadorMovil: 'COORDINADOR_MOVIL',
     coordinadorTelefonoInstitucional: 'COORDINADOR_TELEFONO_INSTITUCIONAL',
