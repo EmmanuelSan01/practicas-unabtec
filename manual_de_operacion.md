@@ -61,9 +61,9 @@ Edite el archivo `.env` y complete los cuatro grupos de variables requeridas:
    * `GEMINI_MODEL`: Identificador del modelo (por defecto `gemini-3-flash-preview`).
    * `GEMINI_BASE_URL`: URL base de la pasarela compatible con OpenAI.
 3. **Banderas de mapeo y auditoría IA**:
-   * `MAPEO_THINKING`: Controla el presupuesto de tokens de razonamiento.
-   * `MAPEO_RESPONSE_FORMAT`: Controla el modo JSON estricto o validación de esquema.
-   * `MAPEO_AUDITORIA`: Habilita o deshabilita la auditoría secundaria campo por campo (`true` por defecto).
+   * `MAPEO_THINKING`: `0` desactiva el razonamiento (thinking) para cualquier plantilla; por defecto usa la configuración del endpoint.
+   * `MAPEO_RESPONSE_FORMAT`: acepta `json_object` (por defecto), `json_schema` o `ninguno`.
+   * `MAPEO_AUDITORIA`: `0` desactiva la auditoría secundaria campo por campo; por defecto está habilitada.
 4. **Metadatos del Coordinador (inyectados en el servidor)**:
    * `COORDINADOR_NOMBRE`: Nombre completo de la coordinadora.
    * `COORDINADOR_DOCUMENTO`: Número de identificación del coordinador.

@@ -97,6 +97,7 @@ flowchart LR
     Coord --> CU5
     CU1 -.->|include| CU3
     CU2 -.->|include| CU3
+    CU4 -.->|include| CU6
     CU5 -.->|include| CU6
     CU5 -.->|include| CU7
     CU6 --> SuiteVE
@@ -130,38 +131,39 @@ flowchart LR
 | **RF-09** | | | | | ● | | |
 | **RF-10** | | | | ● | | | |
 
-*Leyenda:* ● = el requisito participa en el caso de uso. `CU-03` es un caso incluido por `CU-01`/`CU-02`; `CU-06` y `CU-07` son incluidos por `CU-05`.
+*Leyenda:* ● = el requisito participa en el caso de uso. `CU-03` es un caso incluido por `CU-01`/`CU-02`; `CU-06` es incluido por `CU-04`/`CU-05`; `CU-07` es incluido por `CU-05`.
 
 ### 2.4 Diagrama de Clases (Subsistemas del Backend)
 
 ```mermaid
 classDiagram
     class CacheDiaria {
-        -string #ruta
-        -Promise #cola
-        -#cargar() Promise~Object~
-        -#guardar(cache) Promise~void~
-        -#actualizar(mutador) Promise~void~
+        -ruta: string
+        -cola: Promise
+        -cargar() Promise~Object~
+        -guardar(cache) Promise~void~
+        -actualizar(mutador) Promise~void~
         +entradaVigente(codigo, fecha) Promise~Object~
         +registrar(codigo, fecha, datos) Promise~void~
     }
 
     class ClienteSuiteVE {
-        -string #urlAccesoToken
-        -string #urlSearch
-        -CacheDiaria #cache
-        +desdeEntorno() ClienteSuiteVE
-        -#iniciarSesion() Promise~string~
-        -#decodificarHtml(resp) Promise~string~
-        -#buscarDocumento(codigoBuscar, jsessionId) Promise~Object~
-        -#descargarArchivo(attId, jsessionId) Promise~Object~
+        -urlAccesoToken: string
+        -urlSearch: string
+        -cache: CacheDiaria
+        +desdeEntorno()$ ClienteSuiteVE
+        -iniciarSesion() Promise~string~
+        -decodificarHtml(resp) Promise~string~
+        -buscarDocumento(codigoBuscar, jsessionId) Promise~Object~
+        -descargarArchivo(attId, jsessionId) Promise~Object~
         +obtenerPlantilla(codigo, opciones) Promise~Object~
     }
 
     class Diligenciador {
+        <<abstract>>
         +diligenciar(bufferPlantilla, mapa, datos) Object
-        -#prepararEscrituras(mapa, datos) Array
-        +escribir(bufferPlantilla, escrituras) Object
+        -prepararEscrituras(mapa, datos) Array
+        +escribir(bufferPlantilla, escrituras)* Object
     }
 
     class DiligenciadorDocx {
@@ -275,7 +277,7 @@ erDiagram
 
     PERIODOS {
         int orden PK
-        int practicaId FK
+        int practicaId PK, FK
         string semestre
         date inicioClases
         date finClases
@@ -286,7 +288,7 @@ erDiagram
 
     ROTACIONES {
         int orden PK
-        int practicaId FK
+        int practicaId PK, FK
         string area
         string tutor
         int dias
@@ -509,8 +511,8 @@ Los periodos no tienen `id` propio en el JSON: se identifican por `practicaId` (
 
 | Atributo | Tipo | Restricción / validación | Descripción |
 | --- | --- | --- | --- |
-| `practicaId` | `Integer` | **FK** implícita → `practicas.id` | Práctica dueña del arreglo. |
-| `orden` | `Integer` | 1–4, implícito en el índice del arreglo | Número de periodo dentro de la vinculación. |
+| `practicaId` | `Integer` | **PK** compuesta con `orden`; **FK** implícita → `practicas.id` | Práctica dueña del arreglo. |
+| `orden` | `Integer` | **PK** compuesta con `practicaId`; 1–4, implícito en el índice del arreglo | Número de periodo dentro de la vinculación. |
 | `semestre` | `String \| null` | Derivado (`Segundo`–`Quinto`); no se captura | Semestre ordinal del periodo según `semestreDePeriodo(semestrePractica, inicioClases, fechaInicioPractica)`. |
 | `inicioClases` | `Date (ISO)` | Requerido, `YYYY-MM-DD` | Inicio de la fase aula. |
 | `finClases` | `Date (ISO)` | Requerido, `>= inicioClases` | Fin de la fase aula. |
@@ -524,8 +526,8 @@ Las rotaciones no tienen `id` propio en el JSON: se identifican por `practicaId`
 
 | Atributo | Tipo | Restricción / validación | Descripción |
 | --- | --- | --- | --- |
-| `practicaId` | `Integer` | **FK** implícita → `practicas.id` | Práctica dueña del arreglo. |
-| `orden` | `Integer` | 1–8, implícito en el índice del arreglo | Número de rotación en la tabla FO-29. |
+| `practicaId` | `Integer` | **PK** compuesta con `orden`; **FK** implícita → `practicas.id` | Práctica dueña del arreglo. |
+| `orden` | `Integer` | **PK** compuesta con `practicaId`; 1–8, implícito en el índice del arreglo | Número de rotación en la tabla FO-29. |
 | `area` | `String` | Derivado = `practicas.cursoPractica`; no se captura | Área/curso del periodo en curso. |
 | `tutor` | `String` | Derivado = `practicas.tutorEmpresarialNombre`; no se captura | Tutor empresarial, igual en todas las filas. |
 | `dias` | `Integer` | Requerido, entero `>= 1` | Cantidad de días de duración de la rotación. |
