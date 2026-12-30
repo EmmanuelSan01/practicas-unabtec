@@ -1,6 +1,6 @@
 # Manual de Operación — Sistema de Gestión de Prácticas Académicas UNAB Tec
 
-Este manual describe los requisitos técnicos y los procedimientos operativos para la instalación, el despliegue y el respaldo del **Sistema de Gestión de Prácticas Académicas y Automatización Documental** de la *Facultad de Estudios Técnicos y Tecnológicos*. Para la descripción de la arquitectura, el alcance funcional y el modelo de datos, consulta `informe_tecnico.md`.
+Este manual describe los requisitos técnicos y los procedimientos operativos para la instalación, el despliegue y el respaldo del **Sistema de Gestión de Prácticas Académicas y Automatización Documental** de la *Facultad de Estudios Técnicos y Tecnológicos*. Para la descripción de la arquitectura, el alcance funcional y el modelo de datos, consulta [informe_tecnico.md](informe_tecnico.md).
 
 ---
 
@@ -94,7 +94,8 @@ Asegúrese de que el archivo `vercel.json` en la raíz del proyecto contenga la 
 ### Paso 2: Configurar variables de entorno en Vercel
 En el panel del proyecto en Vercel (*Settings → Environment Variables*), registre exactamente las mismas variables definidas en `.env.example` (las cuatro categorías: SuiteVE, Gemini, Banderas de Mapeo y Metadatos del Coordinador), al menos para los entornos Production y Preview.
 
-> **Nota de seguridad:** Las variables de entorno contienen credenciales de SuiteVE, la llave de la API de IA y datos personales del coordinador (`COORDINADOR_*`). Mantenlas únicamente en el panel de Vercel y nunca las incluyas en el repositorio ni en archivos del frontend.
+> [!CAUTION]
+> Las variables de entorno contienen credenciales de SuiteVE, la llave de la API de IA y datos personales del coordinador (`COORDINADOR_*`). Mantenlas únicamente en el panel de Vercel y nunca las incluyas en el repositorio ni en archivos del frontend.
 
 ### Paso 3: Desplegar el proyecto
 Vincule el repositorio de GitHub a Vercel (o utilice la CLI de Vercel) para publicar la rama principal. Al no requerir compilación (*zero-build*), Vercel servirá `index.html`, `css/` y `js/` como activos estáticos y compilará los archivos dentro de `api/` como funciones *serverless*.
