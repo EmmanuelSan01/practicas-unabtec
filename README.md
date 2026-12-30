@@ -149,82 +149,11 @@ The module defines two classes that hide their internal state and expose only co
 
 - **Abstraction**: the base class `Diligenciador` defines the common algorithm — `diligenciar()` resolves map entries against the data in the private `#prepararEscrituras()` method and then delegates the format-specific part to `escribir()`. The base implementation of `escribir()` is intentionally incomplete and throws if called directly (JavaScript has no abstract methods, so this acts as the template-method pattern). Callers only need to know `diligenciar()`, not how each format is written.
 - **Inheritance**: `DiligenciadorDocx` and `DiligenciadorXlsx` both extend `Diligenciador`, inheriting `diligenciar()` and the shared path-resolution/transformation logic while providing their own concrete `escribir()` implementation for `.docx` and `.xlsx`.
-- **Polymorphism**: the factory function `diligenciadorPara(extension)` returns an instance of either subclass based on the file extension (or throws a `415` error). The exported `diligenciar()` entry point always invokes `.diligenciar()` on the returned object without knowing which concrete class it received — each object responds to the same message with behavior specific to its format.
-
-```mermaid
-classDiagram
-    class Diligenciador {
-        <<abstract>>
-        -prepararEscrituras(mapa, datos)
-        +diligenciar(bufferPlantilla, mapa, datos)
-        +escribir(bufferPlantilla, escrituras)*
-    }
-    class DiligenciadorDocx {
-        +escribir(buffer, escrituras)
-    }
-    class DiligenciadorXlsx {
-        +escribir(buffer, escrituras)
-    }
-    Diligenciador <|-- DiligenciadorDocx
-    Diligenciador <|-- DiligenciadorXlsx
-```
+- **Polymorphism**: the factory function `diligenciadorPara(extension)` returns an instance of either subclass based on the file extension (or throws a `415` error). The exported `diligenciar()` entry point always invokes `.diligenciar()` on the returned object without knowing which concrete class it received — each object responds to the same message with behavior specific to its format. The class hierarchy is diagrammed in [`informe_tecnico.md`](informe_tecnico.md) §2.3.
 
 ### Data Model Relationships
 
-The `datos` object processed by the engine (contract defined in `lib/esquema-datos.js`) is organized into four groups: `sesion` (static coordinator/program data), `estudiante`, `empresa`, and `practica`. `practica` references the student and company by name and contains the nested `periodos` and `rotaciones` lists.
-
-```mermaid
-erDiagram
-    "ESTUDIANTE" ||--o{ "PRACTICA" : "realiza"
-    "EMPRESA" ||--o{ "PRACTICA" : "recibe"
-    "PRACTICA" ||--o{ "PERIODO" : "contiene"
-    "PRACTICA" ||--o{ "ROTACION" : "contiene"
-    "SESION" ||--o{ "PRACTICA" : "contextualiza (coordinador/programa)"
-
-    "ESTUDIANTE" {
-        string nombre
-        string tipoDocumento
-        string numeroDocumento
-        string idEstudiantil
-        string cohorte
-        string correo
-    }
-    "EMPRESA" {
-        string nombre
-        string nit
-        string direccion
-        string jefeGestionHumanaNombre
-    }
-    "PRACTICA" {
-        string estudiante "nombre de texto"
-        string empresa "nombre de texto"
-        string semestre
-        string tipoVinculacion
-        date fechaInicio
-        date fechaFin
-        string nivelRiesgo
-        string tutorEmpresarialNombre
-    }
-    "PERIODO" {
-        string semestre
-        date inicioClases
-        date finClases
-        string areaRotacion
-    }
-    "ROTACION" {
-        string area
-        string actividades
-        int dias
-        string tutor
-        string objetivo
-    }
-    "SESION" {
-        string facultad
-        string programa
-        string coordinadorNombre
-        date fechaActual
-    }
-```
+The `datos` object processed by the engine (contract defined in `lib/esquema-datos.js`) is organized into four groups: `sesion` (static coordinator/program data), `estudiante`, `empresa`, and `practica`. `practica` references the student and company by name and contains the nested `periodos` and `rotaciones` lists. See the contract relationships diagram in [`informe_tecnico.md`](informe_tecnico.md) §3.2.
 
 In browser storage, practices reference students and companies by `estudianteId`/`empresaId`; when the document payload is assembled, `practica.estudiante` and `practica.empresa` are plain text names (denormalized text references, not row IDs). This `datos` shape flows into the engine through the single public entry point `diligenciar(bufferPlantilla, extension, mapa, datos)`, which ties the `Diligenciador` hierarchy to the concrete data model above.
 
@@ -326,6 +255,9 @@ lib/
 labels.md           field definitions from the institutional forms
 analisis-campos.md  field consolidation analysis and source of truth
 AGENTS.md           detailed architecture invariants and maintenance guidance
+informe_tecnico.md  technical report: requirements, diagrams, data model, results
+manual_de_operacion.md  operations manual: installation, deployment, backup
+manual_de_usuario.md    user manual: usage, document generation, troubleshooting
 vercel.json         Vercel deployment configuration
 ```
 
@@ -343,6 +275,9 @@ vercel.json         Vercel deployment configuration
 
 ## Further Documentation
 
+- [`informe_tecnico.md`](informe_tecnico.md) — technical report: problem, requirements, use cases, diagrams, data model, and project results (Spanish).
+- [`manual_de_operacion.md`](manual_de_operacion.md) — operations manual: requirements, local installation, Vercel deployment, and backup/restore (Spanish).
+- [`manual_de_usuario.md`](manual_de_usuario.md) — end-user manual: step-by-step usage, document generation, troubleshooting, and glossary (Spanish).
 - [`AGENTS.md`](AGENTS.md) — detailed architecture, invariants, mapping rules, extractor/writer gotchas, and maintenance guidance (Spanish).
 - [`analisis-campos.md`](analisis-campos.md) — source of truth for field consolidation and data rules (Spanish).
 - [`labels.md`](labels.md) — field definitions and expected formats for the seven institutional forms (Spanish).
