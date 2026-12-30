@@ -1,9 +1,10 @@
 # Informe Técnico: Sistema de Gestión de Prácticas Académicas y Automatización Documental (UNAB Tec)
 
 **Institución:** Universidad Autónoma de Bucaramanga (UNAB)
+
 **Facultad:** Facultad de Estudios Técnicos y Tecnológicos
-**Programa:** Tecnología en Desarrollo de Software (SNIES: 117232) — Modalidad Dual
-**Proyecto:** `practicas-unabtec`
+
+**Programa:** Tecnología en Desarrollo de Software
 
 ---
 
