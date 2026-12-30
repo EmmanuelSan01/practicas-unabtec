@@ -128,7 +128,7 @@ The UI is defined in `index.html` and styled with CSS custom properties in `css/
 ```
 
 - `codigo` is one of the seven supported form codes.
-- `datos` follows the schema in [`lib/esquema-datos.js`](lib/esquema-datos.js). The backend fills `sesion.coordinadorDocumento`, `coordinadorMovil`, `coordinadorTelefonoInstitucional`, and `coordinadorCorreo` from environment variables before rendering.
+- `datos` follows the schema in [`lib/esquema-datos.js`](lib/esquema-datos.js). The backend fills `sesion.coordinadorNombre`, `coordinadorDocumento`, `coordinadorMovil`, `coordinadorTelefonoInstitucional`, and `coordinadorCorreo` from environment variables before rendering.
 - Success returns the generated binary file with `Content-Disposition`.
 - Errors return JSON `{ "error": "…" }` with an appropriate status (`400` for invalid requests, `415` for unsupported template formats, `502` for upstream or mapping failures).
 - `GET /api/download?codigo=…` returns the blank template.

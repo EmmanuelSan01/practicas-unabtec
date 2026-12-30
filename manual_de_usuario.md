@@ -111,7 +111,7 @@ Plantilla «info TDS»:
 | Encabezado esperado | Observaciones |
 | --- | --- |
 | `EMPRESA` | Razón social, 2–48 caracteres. |
-| `NIT` | Formato válido (ej.: `890200499-9` o `890.200.499-9`). |
+| `NIT` | Formato válido. |
 | `DIRECCIÓN` | 8–128 caracteres. |
 | `CIUDAD` | 3–48 caracteres. |
 | `JORNADA` | `Diurna`, `Nocturna`, `Mixta` o `Turnos`. |

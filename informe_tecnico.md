@@ -194,34 +194,6 @@ Notas de alineación con el código:
 * `Diligenciador` aplica el patrón *Template Method*: `diligenciar()` llama al método privado `#prepararEscrituras()` y delega la escritura en `escribir()`; la implementación base de `escribir()` lanza error y las subclases `DiligenciadorDocx`/`DiligenciadorXlsx` la implementan. La fábrica `diligenciadorPara(extension)` elige la subclase y la función exportada `diligenciar(bufferPlantilla, extension, mapa, datos)` es el punto de entrada del módulo.
 * `MotorTexto` es un módulo de funciones puras (no una clase), por lo que se representa con el estereotipo `<<module>>`.
 
-### 2.5 Mockups de Interfaz de Usuario (Wireframes)
-
-#### Vista Principal: Aplicación SPA con Navegación por Pestañas
-```text
-+---------------------------------------------------------------------------------+
-|  UNAB Tec - Gestión de Prácticas Académicas              [Sesión: Coordinadora] |
-+---------------------------------------------------------------------------------+
-|  [  Estudiante  ]   [  Empresa  ]   [ * Práctica * ]                            |
-+---------------------------------------------------------------------------------+
-|  +- Formulario de Práctica --------------------------------------------------+  |
-|  |  Banner: Modo Creación / Edición                    [ Cancelar Edición ]  |  |
-|  |                                                                           |  |
-|  |  -- Vinculación --                                                        |  |
-|  |  Estudiante * : [ Seleccione... v ]   Empresa * : [ Seleccione... v ]     |  |
-|  |  Fecha Inicio * : [ 2026-02-01 ]      Fecha Fin * : [ 2026-07-31 ]        |  |
-|  |  Nivel Riesgo ARL : [ Nivel 1 v ]     Pagador ARL : [ Empresa v ]         |  |
-|  |                                                                           |  |
-|  |  -- Periodos (Máx. 4) --                                                  |  |
-|  |  [ Periodo 1: 202613 | Segundo Semestre | Curso Práctica II ]  [ + Añadir]|  |
-|  |                                                                           |  |
-|  |  -- Rotaciones FO-29 (Máx. 8) --                                          |  |
-|  |  [ Área: Desarrollo Backend | Días: 60 | Tutor: Ing. Juan ]    [ + Añadir]|  |
-|  |                                                                           |  |
-|  |  [ Guardar Práctica ]   [ Importar CSV/XLSX ]   [ Generar Documentos v ]  |  |
-|  +---------------------------------------------------------------------------+  |
-+---------------------------------------------------------------------------------+
-```
-
 ---
 
 ## 3. Modelo de Datos
