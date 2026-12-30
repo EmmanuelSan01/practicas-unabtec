@@ -12,7 +12,8 @@ Esta herramienta te permite registrar la información de los **estudiantes**, la
 2. **No necesitas iniciar sesión:** El sistema ya trae cargada la información institucional del programa (*Tecnología en Desarrollo de Software - Modalidad Dual*) y los datos de la coordinación de prácticas.
 3. **¿Dónde se guarda mi información?** Los datos que ingreses se guardan **automáticamente en tu propio navegador** (no en una base de datos compartida en internet). Si cierras la página y vuelves a abrirla en el mismo computador y navegador, tus registros seguirán ahí.
 
-> **Importante:** Como la información se guarda en tu navegador, si cambias de computador o borras el historial/datos de navegación, los registros guardados localmente desaparecerán.
+> [!IMPORTANT]
+> Como la información se guarda en tu navegador, si cambias de computador o borras el historial/datos de navegación, los registros guardados localmente desaparecerán.
 
 ### Respaldo y restauración rápida de tus datos
 
@@ -52,6 +53,7 @@ En la parte superior verás tres pestañas principales: **Estudiante**, **Empres
 3. Si cometes un error al escribir, el sistema te mostrará un mensaje en rojo debajo del campo indicando qué debes corregir.
 4. Haz clic en el botón para **Guardar**. El estudiante aparecerá en la lista de registros.
 
+> [!NOTE]
 > **¿Necesitas editar o borrar un estudiante?** Busca al estudiante en la lista y selecciona la opción de editar (se abrirá un aviso de edición en el formulario) o eliminar. Si te arrepientes de editar, haz clic en **Cancelar**.
 
 ### Paso 2: Registrar una Empresa (Escenario de formación)
@@ -141,7 +143,8 @@ Una vez que hayas guardado la información del estudiante, la empresa y la prác
 2. Espera unos segundos mientras el sistema completa el formato oficial y prepara el archivo.
 3. El archivo se descargará automáticamente en tu carpeta de **Descargas** en formato Word o Excel, listo para revisar, imprimir o enviar.
 
-> **Nota:** El sistema cuida las fórmulas originales de los archivos Excel y marca automáticamente las casillas con una **X** según la información que ingresaste.
+> [!NOTE]
+> El sistema cuida las fórmulas originales de los archivos Excel y marca automáticamente las casillas con una **X** según la información que ingresaste.
 
 ---
 
@@ -178,13 +181,3 @@ Si algo no sale como esperabas, revisa esta tabla antes de pedir ayuda:
 * **Solución:**
   1. Revisa el registro en la aplicación y confirma que el campo no esté vacío.
   2. Si el dato sí está lleno y el formato sigue saliendo incompleto, puedes editarlo manualmente en Word o Excel y reportar la novedad al equipo encargado para actualizar la plantilla.
-
----
-
-## 5. Glosario rápido
-
-* **ARL:** Administradora de Riesgos Laborales.
-* **Cohorte:** Grupo de estudiantes que cursan sus prácticas en un mismo ciclo; en la aplicación se registra como identificador de 6 dígitos del semestre de ingreso.
-* **Modalidad Dual:** Programa donde el estudiante combina clases en la universidad con formación práctica en una empresa.
-* **SG-SST:** Sistema de Gestión de la Seguridad y Salud en el Trabajo.
-* **SuiteVE:** Plataforma institucional donde la universidad guarda las versiones oficiales de los formatos.
